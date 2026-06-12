@@ -15,7 +15,15 @@ import { parse } from 'csv-parse/sync';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Firestore } from 'firebase-admin/firestore';
 import { CAMPAIGN_STAGES } from './seed-data/campaign_stages';
-import { EXPANSION_CARDS, type ExpansionCard } from './seed-data/expansion_cards';
+import {
+  EXPANSION_CARDS,
+  NEW_IN_1_3_0_CARD_IDS,
+  type ExpansionCard,
+} from './seed-data/expansion_cards';
+import {
+  EXPANSION_COMMANDERS,
+  type ExpansionCommander,
+} from './seed-data/expansion_commanders';
 
 // ---------- Setup ----------
 
@@ -182,6 +190,8 @@ function buildCardDoc(row: Record<string, string>) {
     keywords: [] as string[],
     keyword_params: {} as Record<string, unknown>,
     optimal_lane_bonus: 2,
+    // Release 1.3.0 — every existing card is summon-pool by default.
+    acquisition: 'summon' as const,
     ability_text: '',
     flavor_text: '',
   };
@@ -239,6 +249,7 @@ function buildExpansionCardDoc(card: ExpansionCard) {
     keywords: card.keywords,
     keyword_params: card.keyword_params,
     optimal_lane_bonus: card.optimal_lane_bonus ?? 2,
+    acquisition: card.acquisition ?? 'summon',
     ability_text: card.ability_text,
     flavor_text: card.flavor_text,
   };
@@ -255,6 +266,19 @@ function buildCommanderDoc(row: Record<string, string>) {
     lane,
     passive: passiveForLane(lane),
     active: activeForLane(lane),
+  };
+}
+
+// Release 1.3.0 — imported commanders use the same lane-templated passive/active
+// as CSV commanders; only the lane differs. No unique abilities.
+function buildExpansionCommanderDoc(c: ExpansionCommander) {
+  return {
+    commander_id: c.commander_id,
+    name: c.name,
+    faction: normalizeFaction(c.faction),
+    lane: c.lane,
+    passive: passiveForLane(c.lane),
+    active: activeForLane(c.lane),
   };
 }
 
@@ -295,6 +319,9 @@ async function seedCampaignStages(db: Firestore): Promise<void> {
     cardLibrarySnap.docs.forEach((d) => {
       const data = d.data();
       if (data.card_type !== 'Unit') return;
+      // Release 1.3.0 — rank_unlock cards (ladder-exclusive boss legendaries)
+      // must not seed into campaign opponent decks.
+      if (data.acquisition === 'rank_unlock') return;
       const list = cardsByFaction!.get(data.faction) ?? [];
       list.push(data.card_id);
       cardsByFaction!.set(data.faction, list);
@@ -350,7 +377,44 @@ async function seedCampaignStages(db: Firestore): Promise<void> {
 
 // ---------- Main ----------
 
+// Release 1.3.0 — incremental seed. Writes ONLY the 22 new docs (10 cards + 12
+// commanders) and never touches the 144 existing cards / 18 commanders, so a
+// deploy can't blank live image_urls. Pair with scripts/backfill-acquisition.ts.
+//   npx tsx scripts/seed-firestore.ts --new-only
+async function seedNewOnly() {
+  console.log('→ [--new-only] Seeding ONLY Release 1.3.0 additions...');
+  const newCardDocs = EXPANSION_CARDS.filter((c) =>
+    NEW_IN_1_3_0_CARD_IDS.has(c.card_id)
+  ).map((card) => ({ id: card.card_id, data: buildExpansionCardDoc(card) }));
+  if (newCardDocs.length !== NEW_IN_1_3_0_CARD_IDS.size) {
+    throw new Error(
+      `Expected ${NEW_IN_1_3_0_CARD_IDS.size} new cards but matched ${newCardDocs.length} — ` +
+        'NEW_IN_1_3_0_CARD_IDS is out of sync with EXPANSION_CARDS.'
+    );
+  }
+  const newCommanderDocs = EXPANSION_COMMANDERS.map((c) => ({
+    id: c.commander_id,
+    data: buildExpansionCommanderDoc(c),
+  }));
+  console.log(
+    `  ${newCardDocs.length} new cards + ${newCommanderDocs.length} new commanders = ${newCardDocs.length + newCommanderDocs.length} docs`
+  );
+  await writeBatch('card_library', newCardDocs);
+  console.log('  ✓ New cards written (existing 144 untouched)');
+  await writeBatch('commander_library', newCommanderDocs);
+  console.log('  ✓ New commanders written (existing 18 untouched)');
+  console.log(
+    '\n✓ --new-only seed complete. Campaign stages skipped. Next: backfill-acquisition.ts, then upload-assets.ts.'
+  );
+}
+
 async function main() {
+  // Release 1.3.0 deploy uses --new-only (+ backfill) instead of a full re-seed.
+  if (process.argv.includes('--new-only')) {
+    await seedNewOnly();
+    return;
+  }
+
   console.log('→ Reading CSVs...');
   const cardRows = readCsv('Card_Library.csv');
   const commanderRows = readCsv('Commander_Library.csv');
@@ -380,10 +444,30 @@ async function main() {
   const cardDocs = [...csvCardDocs, ...expansionCardDocs];
 
   console.log('→ Transforming commander data...');
-  const commanderDocs = commanderRows.map((row) => ({
+  const csvCommanderDocs = commanderRows.map((row) => ({
     id: row.Commander_ID,
     data: buildCommanderDoc(row),
   }));
+  const expansionCommanderDocs = EXPANSION_COMMANDERS.map((c) => ({
+    id: c.commander_id,
+    data: buildExpansionCommanderDoc(c),
+  }));
+  // Fail loud on ID collisions rather than silently overwriting a CSV commander.
+  const csvCommanderIds = new Set(csvCommanderDocs.map((d) => d.id));
+  const commanderDupes = expansionCommanderDocs.filter((d) =>
+    csvCommanderIds.has(d.id)
+  );
+  if (commanderDupes.length > 0) {
+    throw new Error(
+      `Expansion commanders collide with CSV commander_ids: ${commanderDupes
+        .map((d) => d.id)
+        .join(', ')}`
+    );
+  }
+  const commanderDocs = [...csvCommanderDocs, ...expansionCommanderDocs];
+  console.log(
+    `  ${csvCommanderDocs.length} CSV commanders + ${expansionCommanderDocs.length} expansion commanders = ${commanderDocs.length} total`
+  );
 
   console.log(`→ Writing ${cardDocs.length} cards to card_library...`);
   await writeBatch('card_library', cardDocs);

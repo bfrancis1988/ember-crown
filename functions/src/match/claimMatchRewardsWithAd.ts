@@ -35,6 +35,7 @@ import type { CampaignStage } from '../types/campaign';
 import { settleInTx, countCardsLost, pickPlayerACounters } from '../quests/questSettlement';
 import { incrementMatchStatsInTx } from '../lib/playerStats';
 import { writeMatchHistoryInTx } from '../lib/matchHistory';
+import { applyBattleRankInTx } from '../lib/battleRank';
 
 type ClaimWithAdInput = { match_id: string };
 
@@ -112,6 +113,11 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
         throw new HttpsError('failed-precondition', 'Wallet not found.');
       }
       const wallet = walletSnap.data()!;
+
+      // Release 1.3.0 — Battle Mode rank read (reads phase; apply is write-only).
+      const statsRef = db.collection('player_stats').doc(uid);
+      const statsSnap =
+        session.mode === 'battle_mode' ? await tx.get(statsRef) : null;
 
       // Mode-specific reads + base reward computation.
       let baseCoins = 0;
@@ -219,6 +225,11 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
         db,
       );
       incrementMatchStatsInTx(tx, uid, { mode: session.mode, isVictory: isWin }, db);
+
+      // Release 1.3.0 — Battle Mode tier ranking + tier-reward boss grants.
+      if (session.mode === 'battle_mode' && statsSnap) {
+        applyBattleRankInTx(tx, uid, { isWin, statsSnap }, db);
+      }
 
       // ── Apply ad multiplier ──────────────────────────────────────────────
       // Update 1.0.5: 1.5× win bonus (down from 2×); keys no longer

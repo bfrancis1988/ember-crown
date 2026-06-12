@@ -31,6 +31,11 @@ import { FACTIONS } from '../../src/lib/factions';
 import type { FactionId } from '../../src/lib/factions';
 import type { CommanderEntry } from '../../src/types/commander';
 import { QuestPreviewLine } from '../../src/components/quests/QuestPreviewLine';
+import { usePlayerStats } from '../../src/hooks/usePlayerStats';
+import { useLevelUp } from '../../src/hooks/useLevelUp';
+import { useLevelRewards } from '../../src/hooks/useLevelRewards';
+import { LevelProgressBar } from '../../src/components/level/LevelProgressBar';
+import { LevelUpCelebration } from '../../src/components/level/LevelUpCelebration';
 
 export default function HomeScreen() {
   const { user, signOut } = useAuth();
@@ -176,6 +181,9 @@ function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
   const { profile } = usePlayerProfile();
   const { wallet } = usePlayerWallet();
   const { deck } = usePlayerActiveDeck();
+  const { stats } = usePlayerStats();
+  const { pending: levelUp, dismiss: dismissLevelUp } = useLevelUp();
+  const { pendingLevels: levelRewardsPending } = useLevelRewards();
   const [commander, setCommander] = useState<CommanderEntry | null>(null);
 
   // Resolve the active commander (matches PlaySoloMatchButton's pattern).
@@ -241,6 +249,23 @@ function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
       >
         <Text style={styles.greeting}>Welcome back,</Text>
         <Text style={styles.greetingName}>{username}</Text>
+
+        <Pressable
+          onPress={() => router.push('/rewards')}
+          style={({ pressed }) => [
+            styles.levelTrackPressable,
+            pressed && styles.levelTrackPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="View level rewards"
+        >
+          <LevelProgressBar totalXp={stats?.total_xp ?? 0} compact />
+          {levelRewardsPending > 0 && (
+            <View style={styles.claimBadge}>
+              <Text style={styles.claimBadgeText}>CLAIM</Text>
+            </View>
+          )}
+        </Pressable>
 
         {wallet && (
           <View style={styles.walletStrip}>
@@ -345,6 +370,14 @@ function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
         >
           <Text style={styles.devProfileLinkText}>🛠 /profile</Text>
         </TouchableOpacity>
+      )}
+
+      {levelUp && (
+        <LevelUpCelebration
+          fromLevel={levelUp.from}
+          toLevel={levelUp.to}
+          onContinue={dismissLevelUp}
+        />
       )}
     </View>
   );
@@ -483,6 +516,27 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginTop: 2,
     marginBottom: 18,
+  },
+  levelTrackPressable: {
+    position: 'relative',
+  },
+  levelTrackPressed: {
+    opacity: 0.85,
+  },
+  claimBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 8,
+    backgroundColor: '#4caf50',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  claimBadgeText: {
+    color: '#0a0a0a',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
   },
   walletStrip: {
     backgroundColor: 'rgba(20, 20, 26, 0.85)',

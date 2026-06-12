@@ -22,6 +22,7 @@ export { deleteUserAccount } from './profile/deleteUserAccount';
 export { summonCard } from './economy/summonCard';
 export { craftCard } from './economy/craftCard';
 export { disenchantCard } from './economy/disenchantCard';
+export { claimLevelRewards } from './economy/claimLevelRewards';
 export { saveDeck } from './decks/saveDeck';
 export { deleteSavedDeck } from './decks/deleteSavedDeck';
 export { setActiveSavedDeck } from './decks/setActiveSavedDeck';

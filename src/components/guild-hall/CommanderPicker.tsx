@@ -15,6 +15,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { FACTIONS, type FactionId } from '../../lib/factions';
+import { LEVEL_LOCKED_COMMANDER_IDS } from '../../lib/levelRewards';
 import type { CommanderEntry } from '../../types/commander';
 
 type Props = {
@@ -23,6 +24,9 @@ type Props = {
   onSelectCommander: (commanderId: string) => void;
   // Long-press a tile to open a read-only detail view (tap still selects).
   onViewCommander?: (commander: CommanderEntry) => void;
+  // Release 1.3.0 — commander_ids the player has unlocked via the level-reward
+  // track. Level-gated commanders not in this list are hidden (not selectable).
+  unlockedCommanders?: string[];
 };
 
 function CommanderArtSquare({
@@ -54,11 +58,19 @@ export function CommanderPicker({
   selectedCommanderId,
   onSelectCommander,
   onViewCommander,
+  unlockedCommanders,
 }: Props) {
   const [commanders, setCommanders] = useState<CommanderEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   const factionColor = FACTIONS.find((f) => f.id === factionId)?.color ?? '#888';
+
+  // Level-gated commanders are only shown once unlocked via the rewards track.
+  const visibleCommanders = commanders.filter(
+    (c) =>
+      !LEVEL_LOCKED_COMMANDER_IDS.includes(c.commander_id) ||
+      (unlockedCommanders ?? []).includes(c.commander_id),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +104,7 @@ export function CommanderPicker({
         </View>
       ) : (
         <View style={styles.row}>
-          {commanders.map((c) => {
+          {visibleCommanders.map((c) => {
             const selected = c.commander_id === selectedCommanderId;
             return (
               <Pressable
@@ -120,7 +132,7 @@ export function CommanderPicker({
           })}
         </View>
       )}
-      {!loading && onViewCommander && commanders.length > 0 && (
+      {!loading && onViewCommander && visibleCommanders.length > 0 && (
         <Text style={styles.hint}>Hold a commander to view details</Text>
       )}
     </View>

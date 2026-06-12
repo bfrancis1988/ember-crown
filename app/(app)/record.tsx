@@ -23,9 +23,11 @@ import { useCampaignProgress } from '../../src/hooks/useCampaignProgress';
 import { useCardLibrary } from '../../src/hooks/useCardLibrary';
 import { usePlayerStats } from '../../src/hooks/usePlayerStats';
 import { FACTIONS } from '../../src/lib/factions';
+import { LevelProgressBar } from '../../src/components/level/LevelProgressBar';
 
 const TOTAL_FACTIONS = 6;
-const TOTAL_COMMANDERS = 18;
+// Release 1.3.0 — 18 starter (3/faction) + 12 level-reward commanders = 30.
+const TOTAL_COMMANDERS = 30;
 const TOTAL_CAMPAIGN_STAGES = 54;
 
 export default function RecordScreen() {
@@ -53,9 +55,13 @@ export default function RecordScreen() {
     totalCards > 0 ? Math.round((cardsOwned / totalCards) * 100) : 0;
 
   const factionsUnlocked = profile?.unlocked_factions?.length ?? 1;
-  // Each unlocked faction grants its 3 commanders. v1 commander unlock is
-  // 1:1 with faction unlock — no per-commander gating.
-  const commandersUnlocked = factionsUnlocked * 3;
+  // Each unlocked faction grants its 3 starter commanders (1:1 with faction
+  // unlock). Release 1.3.0 adds 12 level-reward commanders, tracked per-player
+  // in unlocked_commanders. Total caps at TOTAL_COMMANDERS.
+  const commandersUnlocked = Math.min(
+    TOTAL_COMMANDERS,
+    factionsUnlocked * 3 + (profile?.unlocked_commanders?.length ?? 0),
+  );
 
   const stagesCleared = progress
     ? Object.values(progress.progress ?? {}).reduce((acc, n) => acc + n, 0)
@@ -96,6 +102,8 @@ export default function RecordScreen() {
               {profile?.selected_commander ? ` · ${profile.selected_commander}` : ''}
             </Text>
           </View>
+
+          <LevelProgressBar totalXp={matchStats?.total_xp ?? 0} />
 
           <Section title="Match Stats">
             <Stat

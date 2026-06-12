@@ -28,6 +28,10 @@ import { useCanStartMatch } from '../../src/hooks/useCanStartMatch';
 import { useCampaignProgress } from '../../src/hooks/useCampaignProgress';
 import { FACTIONS } from '../../src/lib/factions';
 import { BattleModeGateModal } from '../../src/components/auth/BattleModeGateModal';
+import { usePlayerStats } from '../../src/hooks/usePlayerStats';
+import { useTierUp } from '../../src/hooks/useTierUp';
+import { RankProgressBar } from '../../src/components/level/RankProgressBar';
+import { TierUpCelebration } from '../../src/components/level/TierUpCelebration';
 import type { InitializeNewMatchResult } from '../../src/types/matchActions';
 
 const TOTAL_STAGES = 54;
@@ -38,6 +42,8 @@ export default function BattleHubScreen() {
   const { showSaveModal } = useSaveProgressModal();
   const { readiness, profile } = useCanStartMatch();
   const { progress } = useCampaignProgress();
+  const { stats } = usePlayerStats();
+  const { pending: tierUp, dismiss: dismissTierUp } = useTierUp();
   const [isStartingSolo, setIsStartingSolo] = useState(false);
   const [battleModeGateVisible, setBattleModeGateVisible] = useState(false);
 
@@ -98,6 +104,10 @@ export default function BattleHubScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {!isAnonymous && (
+          <RankProgressBar points={stats?.battle_rank_points ?? 0} />
+        )}
+
         {showTutorial && (
           <HeroCard
             accent="#d4a04a"
@@ -147,6 +157,14 @@ export default function BattleHubScreen() {
         }}
         onBack={() => setBattleModeGateVisible(false)}
       />
+
+      {tierUp && (
+        <TierUpCelebration
+          tier={tierUp.tier}
+          bossId={tierUp.bossId}
+          onContinue={dismissTierUp}
+        />
+      )}
     </SafeAreaView>
   );
 }

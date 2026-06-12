@@ -18,6 +18,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../../../src/lib/firebase';
 import { usePlayerProfile } from '../../../src/hooks/usePlayerProfile';
 import { FACTIONS } from '../../../src/lib/factions';
+import { LEVEL_LOCKED_COMMANDER_IDS } from '../../../src/lib/levelRewards';
 import type { CommanderEntry } from '../../../src/types/commander';
 
 function CommanderArt({
@@ -56,6 +57,15 @@ export default function CommanderPickerScreen() {
 
   const activeFaction = profile?.active_faction ?? null;
   const factionMeta = FACTIONS.find((f) => f.id === activeFaction);
+
+  // Level-gated commanders are excluded until unlocked via the rewards track.
+  // For onboarding (brand-new player), this leaves only the 3 starter commanders.
+  const visibleCommanders =
+    commanders?.filter(
+      (c) =>
+        !LEVEL_LOCKED_COMMANDER_IDS.includes(c.commander_id) ||
+        (profile?.unlocked_commanders ?? []).includes(c.commander_id),
+    ) ?? null;
 
   useEffect(() => {
     if (!activeFaction) return;
@@ -110,7 +120,7 @@ export default function CommanderPickerScreen() {
     );
   }
 
-  if (commanders === null) {
+  if (visibleCommanders === null) {
     return (
       <View style={styles.containerCentered}>
         <ActivityIndicator color="#fff" />
@@ -118,7 +128,7 @@ export default function CommanderPickerScreen() {
     );
   }
 
-  if (commanders.length === 0) {
+  if (visibleCommanders.length === 0) {
     return (
       <View style={styles.containerCentered}>
         <Text style={styles.errorTitle}>No commanders found</Text>
@@ -161,7 +171,7 @@ export default function CommanderPickerScreen() {
         </Text>
       </View>
 
-      {commanders.map((commander) => {
+      {visibleCommanders.map((commander) => {
         const isCommitting = committingId === commander.commander_id;
         const isAnyCommitting = committingId !== null;
         return (

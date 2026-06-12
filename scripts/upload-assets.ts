@@ -101,13 +101,16 @@ async function findAssets(rootDir: string): Promise<AssetEntry[]> {
   const entries: AssetEntry[] = [];
 
   // glob returns POSIX-style paths even on Windows; split on '/'.
-  const cardFiles = await glob('assets/cards/*/*.png', {
+  // Release 1.3.0 — recurse (**) so art nested below the faction folder (e.g. a
+  // future Bosses/ subfolder) is also picked up. The faction is always the
+  // segment right after the cards/ root: assets/cards/<faction>/.../<name>.png.
+  const cardFiles = await glob('assets/cards/**/*.png', {
     cwd: rootDir,
     posix: true,
   });
   for (const relativePath of cardFiles) {
     const parts = relativePath.split('/');
-    const faction = parts[parts.length - 2];
+    const faction = parts[2];
     const displayName = path.basename(parts[parts.length - 1], '.png');
     entries.push({
       type: 'card',
@@ -117,13 +120,13 @@ async function findAssets(rootDir: string): Promise<AssetEntry[]> {
     });
   }
 
-  const commanderFiles = await glob('assets/commanders/*/*.png', {
+  const commanderFiles = await glob('assets/commanders/**/*.png', {
     cwd: rootDir,
     posix: true,
   });
   for (const relativePath of commanderFiles) {
     const parts = relativePath.split('/');
-    const faction = parts[parts.length - 2];
+    const faction = parts[2];
     const displayName = path.basename(parts[parts.length - 1], '.png');
     entries.push({
       type: 'commander',

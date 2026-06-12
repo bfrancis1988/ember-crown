@@ -22,7 +22,7 @@ import { RARITY_POINTS } from '../../functions/src/lib/computeDeckPower';
 
 export type Lane = 'Melee' | 'Ranged' | 'Siege' | 'Any';
 export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
-export type Tier = 'low' | 'mid' | 'high';
+export type Tier = 'low' | 'mid' | 'skilled' | 'high' | 'elite';
 export type Variant = 'balanced' | 'focused';
 
 export type SyntheticDeckTemplate = {
@@ -297,10 +297,24 @@ const SHAPES: Record<Tier, Record<Variant, RarityCounts>> = {
     balanced: { Common: 4, Uncommon: 5, Rare: 3, Epic: 3, Legendary: 0 }, // 50
     focused: { Common: 4, Uncommon: 4, Rare: 4, Epic: 3, Legendary: 0 }, //  52
   },
+  // Release 1.3.0 — Skilled ≈ 85–110. Fills the mid↔high gap so Gold/Platinum
+  // tier-biased matchmaking has opponents.
+  skilled: {
+    balanced: { Common: 2, Uncommon: 2, Rare: 4, Epic: 5, Legendary: 2 }, // 92
+    focused: { Common: 2, Uncommon: 2, Rare: 4, Epic: 4, Legendary: 3 }, //  99
+  },
   // High ≈ 120–180
   high: {
     balanced: { Common: 0, Uncommon: 2, Rare: 4, Epic: 4, Legendary: 5 }, // 127
     focused: { Common: 0, Uncommon: 1, Rare: 4, Epic: 5, Legendary: 5 }, //  133
+  },
+  // Release 1.3.0 — Elite ≈ 150–180. Gives Diamond/Emerald tier-biased
+  // matchmaking opponents. 8 Legendary = 4 copies each of the faction's 2
+  // Legendaries (the card-library ceiling — only summon Legendaries; the
+  // rank_unlock boss legendaries are NOT in FACTION_POOLS).
+  elite: {
+    balanced: { Common: 0, Uncommon: 0, Rare: 3, Epic: 4, Legendary: 8 }, // 164
+    focused: { Common: 0, Uncommon: 0, Rare: 2, Epic: 5, Legendary: 8 }, //  168
   },
 };
 
@@ -432,7 +446,16 @@ function buildTemplate(
 
   // Human-readable name. Avoid using "Vanguard" as a tier label since it
   // collides with the Vanguard faction.
-  const tierLabel = tier === 'low' ? 'Skirmish' : tier === 'mid' ? 'Veteran' : 'Champion';
+  const tierLabel =
+    tier === 'low'
+      ? 'Skirmish'
+      : tier === 'mid'
+        ? 'Veteran'
+        : tier === 'skilled'
+          ? 'Adept'
+          : tier === 'high'
+            ? 'Champion'
+            : 'Apex'; // elite
   const variantLabel = variant === 'balanced' ? 'Balanced' : `${pool.signature_lane}-Heavy`;
   const factionShort = pool.faction.replace(/ Kingdoms?| Empire| Pact| Hollow| Swarm/, '');
   const name = `${factionShort} ${tierLabel} — ${variantLabel}`;
@@ -466,7 +489,20 @@ function pickCommanderLane(
 // ───────────────────────────────────────────────────────────
 
 export const SYNTHETIC_DECK_TEMPLATES: SyntheticDeckTemplate[] = (() => {
-  const tiers: Tier[] = ['low', 'mid', 'high'];
+  // Release 1.3.0 — synthetic decks must never include rank_unlock cards (the
+  // boss legendaries). FACTION_POOLS is curated to summon-only; assert it so a
+  // future careless pool edit fails loud rather than leaking a boss into Battle
+  // Mode opponents.
+  for (const pool of FACTION_POOLS) {
+    for (const c of pool.cards) {
+      if (c.id.startsWith('legendary_rank_')) {
+        throw new Error(
+          `Synthetic pool for ${pool.faction} contains rank_unlock card ${c.id}`,
+        );
+      }
+    }
+  }
+  const tiers: Tier[] = ['low', 'mid', 'skilled', 'high', 'elite'];
   const variants: Variant[] = ['balanced', 'focused'];
   const out: SyntheticDeckTemplate[] = [];
   for (const pool of FACTION_POOLS) {
@@ -483,7 +519,9 @@ export const SYNTHETIC_DECK_TEMPLATES: SyntheticDeckTemplate[] = (() => {
 export const TIER_POWER_RANGES: Record<Tier, { min: number; max: number }> = {
   low: { min: 15, max: 30 },
   mid: { min: 50, max: 80 },
+  skilled: { min: 85, max: 110 },
   high: { min: 120, max: 180 },
+  elite: { min: 150, max: 180 },
 };
 
 /**

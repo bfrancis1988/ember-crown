@@ -458,6 +458,7 @@ export default function GuildHallScreen() {
             selectedCommanderId={profile?.selected_commander ?? null}
             onSelectCommander={handleSelectCommander}
             onViewCommander={setViewedCommander}
+            unlockedCommanders={profile?.unlocked_commanders ?? []}
           />
 
           <CommanderDetailModal

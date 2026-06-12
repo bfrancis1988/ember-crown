@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.3.0 — 2026-06-12
+
+### New features
+
+- Player levels: earn XP from every match — win or lose — and
+  level up. Your level and progress show on the home screen and
+  your Record.
+- Level rewards track: every level grants coins, with shards and
+  keys at milestones. Every 5th level unlocks a brand-new
+  commander — 12 new commanders to earn, two per faction.
+- Ranked Battle Mode: climb six tiers from Bronze to Emerald.
+  Wins earn rank points, and a tier you reach is never lost.
+  Below Platinum, losses cost nothing.
+- Ascended boss legendaries: six exclusive legendary cards — one
+  per faction — earned only through the ranked ladder. Your first
+  Battle Mode win grants the first; each new tier grants another.
+  They can never be summoned, crafted, or destroyed.
+- New cards in summons: four new units join the summon pool —
+  Mechanic, Shieldwarden, Looter Ghoul, and Necromancer.
+
+### Changes
+
+- Match results now show XP earned, plus rank points on Battle
+  Mode wins.
+- Battle Mode opponents now scale with your rank tier.
+- Existing players: your past matches count. You'll start at the
+  level your match history already earned, with all those level
+  rewards waiting to claim.
+
 ## v1.2.1 — 2026-05-29
 
 ### New features

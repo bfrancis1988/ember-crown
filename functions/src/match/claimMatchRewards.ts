@@ -20,6 +20,7 @@ import type { ClaimMatchRewardsResult } from '../types/actions';
 import { settleInTx, countCardsLost, pickPlayerACounters } from '../quests/questSettlement';
 import { incrementMatchStatsInTx } from '../lib/playerStats';
 import { writeMatchHistoryInTx } from '../lib/matchHistory';
+import { applyBattleRankInTx } from '../lib/battleRank';
 
 type ClaimInput = { matchId: string };
 
@@ -39,6 +40,7 @@ export const claimMatchRewards = onCall<ClaimInput, Promise<ClaimMatchRewardsRes
     const sessionRef = db.collection('match_sessions').doc(matchId);
     const walletRef = db.collection('player_wallets').doc(uid);
     const profileRef = db.collection('player_profiles').doc(uid);
+    const statsRef = db.collection('player_stats').doc(uid);
 
     // Release 1.1.0 — Quest settlement: count player_a cards lost
     // outside the transaction. Bounded ~15 reads (player's deck size).
@@ -70,6 +72,10 @@ export const claimMatchRewards = onCall<ClaimInput, Promise<ClaimMatchRewardsRes
 
       const walletSnap = await tx.get(walletRef);
       const profileSnap = await tx.get(profileRef);
+      // Release 1.3.0 — Battle Mode rank read (only when needed; read here in
+      // the reads phase so the rank apply below is write-only).
+      const statsSnap =
+        session.mode === 'battle_mode' ? await tx.get(statsRef) : null;
 
       // ── Compute reward ───────────────────────────────────────────────────
       const callerVP = callerSide === 'player_a' ? session.player_a_wins : session.player_b_wins;
@@ -124,6 +130,11 @@ export const claimMatchRewards = onCall<ClaimInput, Promise<ClaimMatchRewardsRes
         // branch and either sets it or has already been populated by a
         // prior tx retry.
         writeMatchHistoryInTx(tx, uid, session, isVictory, cardsLostForQuest ?? 0, db);
+
+        // Release 1.3.0 — Battle Mode tier ranking + tier-reward boss grants.
+        if (session.mode === 'battle_mode' && statsSnap) {
+          applyBattleRankInTx(tx, uid, { isWin: isVictory, statsSnap }, db);
+        }
       }
 
       // ── Writes ───────────────────────────────────────────────────────────

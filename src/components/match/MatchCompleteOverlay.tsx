@@ -32,6 +32,8 @@ import type {
   RecordCampaignWinResult,
 } from '../../types/matchActions';
 import { FactionUnlockCelebration } from '../campaign/FactionUnlockCelebration';
+import { xpForResult } from '../../lib/leveling';
+import { WIN_POINTS } from '../../lib/rankTiers';
 
 type CompleteTutorialResult = {
   success: true;
@@ -325,6 +327,16 @@ export function MatchCompleteOverlay({
                 <Text style={styles.rewardValue}>+{adClaimResult.keys_earned}</Text>
               </Text>
             ) : null}
+            <Text style={styles.rewardLine}>
+              <Text style={styles.rewardLabel}>XP     </Text>
+              <Text style={styles.rewardValue}>+{xpForResult(adClaimResult.is_win)}</Text>
+            </Text>
+            {isBattleMode && adClaimResult.is_win && (
+              <Text style={styles.rewardLine}>
+                <Text style={styles.rewardLabel}>Rank   </Text>
+                <Text style={styles.rewardValue}>+{WIN_POINTS}</Text>
+              </Text>
+            )}
           </Animated.View>
           <Animated.View style={[styles.ctaWrap, ctaAnimStyle]}>
             <TouchableOpacity style={styles.primaryButton} onPress={onReturn}>
@@ -528,6 +540,10 @@ export function MatchCompleteOverlay({
                 <Text style={styles.rewardValue}>+{k}</Text>
               </Text>
             ) : null}
+            <Text style={styles.rewardLine}>
+              <Text style={styles.rewardLabel}>XP     </Text>
+              <Text style={styles.rewardValue}>+{xpForResult(true)}</Text>
+            </Text>
           </Animated.View>
           <Animated.View style={[styles.ctaWrap, ctaAnimStyle]}>
             <TouchableOpacity style={styles.primaryButton} onPress={handleReturnToCampaign}>
@@ -626,6 +642,16 @@ export function MatchCompleteOverlay({
                 <Text style={styles.rewardLabel}>Shards </Text>
                 <Text style={styles.rewardValue}>+{claimResult.shards_earned}</Text>
               </Text>
+              <Text style={styles.rewardLine}>
+                <Text style={styles.rewardLabel}>XP     </Text>
+                <Text style={styles.rewardValue}>+{xpForResult(isWin)}</Text>
+              </Text>
+              {isWin && (
+                <Text style={styles.rewardLine}>
+                  <Text style={styles.rewardLabel}>Rank   </Text>
+                  <Text style={styles.rewardValue}>+{WIN_POINTS}</Text>
+                </Text>
+              )}
             </Animated.View>
             {renderOpponentPanel()}
             {renderHubButtons()}
@@ -738,6 +764,10 @@ export function MatchCompleteOverlay({
               <Text style={styles.rewardLine}>
                 <Text style={styles.rewardLabel}>Shards </Text>
                 <Text style={styles.rewardValue}>+{claimResult.shards_earned}</Text>
+              </Text>
+              <Text style={styles.rewardLine}>
+                <Text style={styles.rewardLabel}>XP     </Text>
+                <Text style={styles.rewardValue}>+{xpForResult(isWin)}</Text>
               </Text>
             </Animated.View>
             <Animated.View style={[styles.ctaWrap, ctaAnimStyle]}>

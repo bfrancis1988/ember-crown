@@ -44,6 +44,9 @@ export const summonCard = onCall<SummonInput, Promise<SummonResult>>(
     const cardsByRarity = new Map<Rarity, Array<{ card_id: string; rarity: Rarity }>>();
     libSnap.docs.forEach((d) => {
       const data = d.data();
+      // Release 1.3.0 — rank_unlock cards (Battle Mode tier-ladder rewards) are
+      // never summonable. Legacy docs without the field default to summonable.
+      if ((data.acquisition ?? 'summon') !== 'summon') return;
       const rarity = data.rarity as Rarity;
       const list = cardsByRarity.get(rarity) ?? [];
       list.push({ card_id: data.card_id, rarity });

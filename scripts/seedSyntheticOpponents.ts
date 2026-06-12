@@ -193,7 +193,7 @@ async function main() {
     console.log('');
     console.log('Distribution:');
     for (const [faction, tierMap] of factionTallies) {
-      const summary = ['low', 'mid', 'high']
+      const summary = ['low', 'mid', 'skilled', 'high', 'elite']
         .map((t) => `${t}=${tierMap.get(t) ?? 0}`)
         .join(' ');
       console.log(`  ${faction.padEnd(20)} ${summary}`);

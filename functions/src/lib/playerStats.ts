@@ -19,6 +19,7 @@
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import type { MatchMode } from '../types/match';
+import { xpForResult } from './leveling';
 
 export type IncrementMatchStatsArgs = {
   mode: MatchMode;
@@ -40,6 +41,10 @@ export function incrementMatchStatsInTx(
   const updates: Record<string, FirebaseFirestore.FieldValue | string> = {
     player_id: uid,
     total_matches: FieldValue.increment(1),
+    // Release 1.3.0 — lifetime XP. Same unfailable contract (increment only, no
+    // read). Win 100 / loss 40; tutorial already excluded above. Player level is
+    // DERIVED from total_xp via lib/leveling (never stored).
+    total_xp: FieldValue.increment(xpForResult(args.isVictory)),
     updated_at: FieldValue.serverTimestamp(),
   };
   if (args.isVictory) {

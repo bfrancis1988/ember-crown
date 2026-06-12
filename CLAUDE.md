@@ -7,8 +7,9 @@ before making changes.
 ## What this is
 
 Ember Crown is a dark fantasy collectible card game for mobile (iOS + 
-Android). Three-lane combat across multiple rounds. Six factions, 144 
-cards, 18 commanders. Free to play with optional rewarded ads.
+Android). Three-lane combat across multiple rounds. Six factions, 154 
+cards (148 summonable + 6 rank-unlock boss legendaries), 30 commanders 
+(18 starter + 12 level-unlock). Free to play with optional rewarded ads.
 
 **Status:** Shipped to Google Play closed beta (May 2026). App Store
 submission in progress (anonymous auth update underway after Apple
@@ -37,7 +38,7 @@ ember-crown/
 ├── src/
 │   ├── components/          Reusable UI (match/, library/, auth/, etc.)
 │   ├── contexts/            React contexts (AuthContext, etc.)
-│   ├── data/                Card data (cards.json, commanders.json)
+│   ├── data/                (unused for card data — see "Card data & seeding")
 │   ├── game/                Game engine (state, combat, lane logic)
 │   ├── lib/                 Utilities (firebase, observability, admob, analytics)
 │   ├── types/               TypeScript types (card, match, player, board)
@@ -116,10 +117,12 @@ These are documented as accepted-risk-for-v1 in the codebase:
    force is infeasible, but a tighter cross-doc participant check is 
    the v2 fix.
 
-3. **No automated tests.** Zero .test.ts files. No jest setup. 
-   playCardHelper, executeEndRoundInternal, claimMatchRewards are the 
-   highest-value targets for emulator-backed tests when this is 
-   addressed.
+3. **Test coverage is partial.** `functions/` HAS a jest suite 
+   (`functions/src/__tests__/` — economy/matchRewards, banners, match 
+   passives, cleave, ritual, etc.). The app/client (`src/`, `app/`) has no 
+   tests, and there is no emulator-backed integration harness. 
+   playCardHelper, executeEndRoundInternal, claimMatchRewards remain the 
+   highest-value targets for emulator-backed tests.
 
 4. **Auth typed as `any`.** src/lib/firebase.ts:24-31 has a @ts-ignore 
    for getReactNativePersistence that cascades into 7 TS strict errors 
@@ -131,7 +134,7 @@ These are documented as accepted-risk-for-v1 in the codebase:
    guild-hall.tsx (564), keywordEffects.ts (506). Refactor opportunity, 
    not a bug.
 
-## Cloud Functions (23 total)
+## Cloud Functions (24 total)
 
 - **Match lifecycle:** initializeNewMatch, onMatchTurnChange, 
   onBoardStateChange, onMatchDebuffChange, playCardToLane, passTurn, 
@@ -139,7 +142,7 @@ These are documented as accepted-risk-for-v1 in the codebase:
   claimMatchRewardsWithAd, cleanupStaleMatches
 - **Onboarding:** completeOnboardingFn, completeTutorial
 - **Profile:** setActiveFaction, deleteUserAccount
-- **Economy:** summonCard, craftCard, disenchantCard
+- **Economy:** summonCard, craftCard, disenchantCard, claimLevelRewards
 - **Decks:** saveDeck, deleteSavedDeck, setActiveSavedDeck
 - **Battle Mode:** findBattleOpponent
 - **Campaign:** recordCampaignWin
@@ -175,6 +178,31 @@ These are documented as accepted-risk-for-v1 in the codebase:
 - Match documents at `match_sessions/{matchId}` with subcollection 
   `live_board_state/{instanceId}` for each card on the board
 - Cards reference `card_library/{cardId}` (global, read-only)
+
+### Card data & seeding
+
+- **Card data is NOT in `src/data`** (that dir is unused). The source of truth
+  is `scripts/seed-data/Card_Library.csv` + `Commander_Library.csv` +
+  `expansion_cards.ts` + `expansion_commanders.ts`, seeded into Firestore
+  `card_library` / `commander_library` by `scripts/seed-firestore.ts`. Art is
+  uploaded separately to Firebase Storage by `scripts/upload-assets.ts` (which
+  fills each doc's `image_url`); the seed leaves `image_url=''`.
+- **`acquisition` field** on `card_library` docs: `'summon'` (in the gacha pool,
+  the default) vs `'rank_unlock'` (Battle Mode tier-ladder boss legendaries —
+  never summonable, craftable, or disenchantable). Enforced server-side in
+  summonCard/craftCard/disenchantCard, the campaign-deck builder, and the
+  synthetic-opponent pool; gated client-side in the forge (CardDetailModal).
+- **1.3.0+ deploys use an INCREMENTAL seed, not a full re-seed** — a full
+  `seed-firestore.ts` rewrites every doc and blanks `image_url`. Order:
+  1. `node scripts/import-emerald-art.cjs` (art into `assets/`, done locally)
+  2. `npx tsx scripts/seed-firestore.ts --new-only` (writes ONLY new docs)
+  3. `npx tsx scripts/backfill-acquisition.ts` (adds `acquisition:'summon'` to
+     existing cards — single-field update, `image_url` preserved)
+  4. `npx tsx scripts/backfill-xp.ts` (retroactive XP for existing players)
+  5. `npx tsx scripts/upload-assets.ts` (WebP → Storage + `image_url` for new)
+  6. `npx tsx scripts/seedSyntheticOpponents.ts --force` (re-seed Battle Mode
+     opponents — now 60 = 6 factions × 5 tiers × 2 variants)
+  The full `seed-firestore.ts` (no flag) remains for genuine full re-seeds.
 
 ## Critical things to remember
 
@@ -228,15 +256,23 @@ These are documented as accepted-risk-for-v1 in the codebase:
 - **Splash screen polish** (splash-icon.png not appearing on cold launch)
 - **Match abandonment UX** ("Resume Match" button on home/battle screens)
 - **Active-deck slot ownership hardening**
-- **Test infrastructure** (jest + @testing-library/react-native, 
-  emulator-backed Cloud Function tests)
+- **Server-side commander-ownership validation in `initializeNewMatch`** — 
+  1.3.0 level-unlock commanders are UI-gated only; `selected_commander` is 
+  still client-writable (low severity — commander passives are lane-templated, 
+  so a forged selection gains nothing mechanically).
+- **Art upgrade: Vexarion + Khazgoth boss portraits** — 1.3.0 shipped these 
+  two boss legendaries reusing their base legendary card art (Emerald Crown 
+  had no dedicated boss portrait for them); hot-swappable from Storage, no app 
+  build needed.
+- **Test infrastructure** (jest exists in `functions/`; still need client 
+  `@testing-library/react-native` + emulator-backed Cloud Function tests)
 
 ## Working with this codebase
 
 - **Don't push to main from feature branches.** Brad merges manually 
   after review.
-- **No automated tests yet.** Manual smoke testing on dev client APK 
-  is the verification step.
+- **`functions/` has jest tests; the app/client does not.** Manual smoke 
+  testing on a dev client APK is the integration-verification step.
 - **Cloud Functions deploy independently of mobile builds.** Server 
   fixes can ship without rebuilding AABs/IPAs.
 - **EAS Build wait times are 20-30 min per platform.** Plan accordingly.

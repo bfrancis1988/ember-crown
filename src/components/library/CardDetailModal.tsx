@@ -95,12 +95,18 @@ export function CardDetailModal({
 
   // Disenchant visibility: browse mode, owned at least one, faction unlocked,
   // and the parent provided a handler. Enablement adds the deck-break check.
+  // Release 1.3.0 — rank_unlock cards (Battle Mode boss legendaries) are not
+  // craftable or disenchantable. They stay VISIBLE in the browser so players
+  // discover the ladder rewards; the actions are replaced with a tag.
+  const isRankReward = !!card && card.acquisition === 'rank_unlock';
+
   const dustGain = card ? DUPLICATE_DUST_VALUES[card.rarity] : 0;
   const disenchantVisible =
     !isCraftMode &&
     !isFactionLocked &&
     quantityOwned >= 1 &&
-    typeof onDisenchant === 'function';
+    typeof onDisenchant === 'function' &&
+    !isRankReward;
   const disenchantWouldBreakDeck = quantityOwned - 1 < inActiveDeckCount;
   const disenchantEnabled =
     disenchantVisible && !disenchantWouldBreakDeck && !isDisenchanting;
@@ -211,7 +217,7 @@ export function CardDetailModal({
                   </Text>
                 </View>
 
-                {isCraftMode && (
+                {isCraftMode && !isRankReward && (
                   <View style={styles.craftBlock}>
                     {isFactionLocked ? (
                       <Text style={styles.craftLocked}>
@@ -286,6 +292,15 @@ export function CardDetailModal({
                         In active deck — cannot disenchant.
                       </Text>
                     )}
+                  </View>
+                )}
+
+                {isRankReward && (
+                  <View style={styles.rankRewardBlock}>
+                    <Text style={styles.rankRewardText}>⚔ Battle Mode ladder reward</Text>
+                    <Text style={styles.rankRewardSub}>
+                      Earned by ranking up. Not summonable, craftable, or disenchantable.
+                    </Text>
                   </View>
                 )}
               </View>
@@ -400,6 +415,27 @@ const styles = StyleSheet.create({
     color: '#666',
     fontSize: 13,
     fontStyle: 'italic',
+  },
+  rankRewardBlock: {
+    marginTop: 24,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#d4a04a',
+    backgroundColor: 'rgba(212, 160, 74, 0.10)',
+  },
+  rankRewardText: {
+    color: '#f5e7c2',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  rankRewardSub: {
+    color: '#bbb',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
   },
   craftBlock: { marginTop: 24 },
   craftButton: {

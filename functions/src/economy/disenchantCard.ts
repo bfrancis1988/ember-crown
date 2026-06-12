@@ -50,6 +50,15 @@ export const disenchantCard = onCall<DisenchantInput, Promise<DisenchantResult>>
       throw new HttpsError('not-found', `Card not found: ${cardId}`);
     }
     const cardData = libSnap.data()!;
+    // Release 1.3.0 — rank_unlock cards (Battle Mode ladder trophies) cannot be
+    // disenchanted/destroyed, accidentally or otherwise. Legacy docs without the
+    // field default to disenchantable.
+    if ((cardData.acquisition ?? 'summon') !== 'summon') {
+      throw new HttpsError(
+        'failed-precondition',
+        'This card cannot be disenchanted; it is a Battle Mode ladder reward.'
+      );
+    }
     const rarity = cardData.rarity as Rarity;
     const dustValue = DUPLICATE_DUST_VALUES[rarity];
 

@@ -10,6 +10,12 @@ export type PlayerProfile = {
   active_faction: string | null;
   selected_commander: string | null;
   unlocked_factions: string[];
+  // Release 1.3.0 — commander_ids granted via the level-reward track (the 12
+  // imported, level-gated commanders). Server-only writes (claimLevelRewards).
+  // The original 18 commanders are NOT listed here — they remain gated 1:1 by
+  // faction unlock. A commander is selectable iff it is not level-locked, or it
+  // appears in this array. Sticky — never shrinks.
+  unlocked_commanders?: string[];
   // Phase 9.4.4: factions unlocked via the 12-unique-card collection threshold.
   // Sticky — never shrinks. Server-only writes (see firestore.rules).
   // Disjoint conceptually from unlocked_factions (campaign unlocks), but UI

@@ -12,7 +12,7 @@ export type ExpansionCard = {
   card_name: string;
   card_type: 'Unit'; // expansion only adds units
   faction: string; // CSV-style with "The " prefix; seed strips it
-  rarity: 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+  rarity: 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
   base_power: number;
   optimal_lane: 'Melee' | 'Ranged' | 'Siege';
   klass: 'Warrior' | 'Archer' | 'Mage' | 'Healer' | 'Rogue' | 'Behemoth';
@@ -20,6 +20,9 @@ export type ExpansionCard = {
   keywords: string[];
   keyword_params: Record<string, unknown>;
   optimal_lane_bonus?: number; // defaults to 2; Legendaries get 3
+  // Release 1.3.0 — 'summon' (default; in the gacha pool) vs 'rank_unlock'
+  // (Battle Mode tier-ladder reward; excluded from summon + craft).
+  acquisition?: 'summon' | 'rank_unlock';
   ability_text: string;
   flavor_text: string;
 };
@@ -925,4 +928,227 @@ export const EXPANSION_CARDS: ExpansionCard[] = [
       'Swarm: When played, spawn two 3-power Wretchling tokens in adjacent lanes. Burn: 2 damage to a random enemy in this lane each round.',
     flavor_text: 'The Hollow is hungry. The Hollow is always hungry.',
   },
+
+  // ============== RELEASE 1.3.0 — IMPORTED UNITS (4) ==============
+  // Net-new units from the Emerald Crown roster (no name collision with the
+  // existing 144). All summonable; powers/lanes/klass/keywords assigned to
+  // Ember's existing per-rarity baselines. Lanes fill each faction's thinnest
+  // lane (Iron Ranged, Feral Melee).
+  {
+    card_id: 'uncommon_iron_pact_mechanic',
+    card_name: 'Mechanic',
+    card_type: 'Unit',
+    faction: 'The Iron Pact',
+    rarity: 'Uncommon',
+    base_power: 5,
+    optimal_lane: 'Ranged',
+    klass: 'Mage',
+    race: 'Dwarf',
+    keywords: [],
+    keyword_params: {},
+    ability_text: 'Keeps the war-engines turning when the smiths have fallen.',
+    flavor_text: '"Give me an hour and a wrench and I will give you a siege."',
+  },
+  {
+    card_id: 'uncommon_iron_pact_shieldwarden',
+    card_name: 'Shieldwarden',
+    card_type: 'Unit',
+    faction: 'The Iron Pact',
+    rarity: 'Uncommon',
+    base_power: 4,
+    optimal_lane: 'Melee',
+    klass: 'Warrior',
+    race: 'Dwarf',
+    keywords: [],
+    keyword_params: {},
+    ability_text: 'Plants the great shield and does not move until the wall does.',
+    flavor_text: 'The line holds where the warden stands.',
+  },
+  {
+    card_id: 'common_feral_hollow_looter_ghoul',
+    card_name: 'Looter Ghoul',
+    card_type: 'Unit',
+    faction: 'The Feral Hollow',
+    rarity: 'Common',
+    base_power: 3,
+    optimal_lane: 'Melee',
+    klass: 'Rogue',
+    race: 'Beast',
+    keywords: [],
+    keyword_params: {},
+    ability_text: 'Strips the fallen of everything worth carrying — and some things not.',
+    flavor_text: 'It follows armies the way crows follow the plow.',
+  },
+  {
+    card_id: 'epic_feral_hollow_necromancer',
+    card_name: 'Necromancer',
+    card_type: 'Unit',
+    faction: 'The Feral Hollow',
+    rarity: 'Epic',
+    base_power: 7,
+    optimal_lane: 'Melee',
+    klass: 'Mage',
+    keywords: ['swarm'],
+    keyword_params: {
+      swarm: {
+        token_type: 'wretchling_token',
+        token_power: 2,
+        spawn_count: 2,
+        spawn_pattern: 'this_lane',
+      },
+    },
+    ability_text:
+      'Swarm: When played, raise two 2-power Wretchling tokens in this lane.',
+    flavor_text: 'The dead do not rest in the Hollow. They are put to work.',
+  },
+
+  // ============== RELEASE 1.3.0 — ASCENDED BOSS LEGENDARIES (6) ==============
+  // One apex "ascended" variant per faction, earned EXCLUSIVELY through the
+  // Battle Mode tier ladder (acquisition: 'rank_unlock' — never summonable or
+  // craftable). Distinct cards from the base legendary of the same hero; brings
+  // every faction to 3 legendaries (18 total). Stats follow legendary
+  // convention: base_power 9-10, optimal_lane_bonus 3, 100% keyword carry.
+  {
+    card_id: 'legendary_rank_vanguard_aldric_ascendant',
+    card_name: 'Aldric Ascendant, Saint of the Last Bastion',
+    card_type: 'Unit',
+    faction: 'The Vanguard Kingdoms',
+    rarity: 'Legendary',
+    base_power: 10,
+    optimal_lane: 'Melee',
+    klass: 'Warrior',
+    optimal_lane_bonus: 3,
+    acquisition: 'rank_unlock',
+    keywords: ['rally', 'veteran'],
+    keyword_params: {
+      rally: { boost: 2, scope: 'global' },
+      veteran: { boost: 1 },
+    },
+    ability_text:
+      'Rally: All other allied Vanguard units in any lane gain +2 power. Veteran: +1 base power each round.',
+    flavor_text: 'Death came for the Iron Saint at the Last Bastion. It left empty-handed.',
+  },
+  {
+    card_id: 'legendary_rank_iron_pact_brunhild_worldforge',
+    card_name: 'Brunhild, the Worldforge',
+    card_type: 'Unit',
+    faction: 'The Iron Pact',
+    rarity: 'Legendary',
+    base_power: 10,
+    optimal_lane: 'Siege',
+    klass: 'Behemoth',
+    optimal_lane_bonus: 3,
+    acquisition: 'rank_unlock',
+    keywords: ['cleave', 'veteran'],
+    keyword_params: {
+      cleave: { damage_split: [4, 3] },
+      veteran: { boost: 1 },
+    },
+    ability_text:
+      'Cleave: When played, deal 7 damage split between two enemy units in adjacent lanes (4 + 3). Veteran: +1 base power each round.',
+    flavor_text: 'She no longer forges weapons. She forges the world that wields them.',
+  },
+  {
+    card_id: 'legendary_rank_obsidian_vexarion_unbound',
+    card_name: 'Vexarion Unbound, Tyrant Eternal',
+    card_type: 'Unit',
+    faction: 'The Obsidian Empire',
+    rarity: 'Legendary',
+    base_power: 10,
+    optimal_lane: 'Siege',
+    klass: 'Behemoth',
+    optimal_lane_bonus: 3,
+    acquisition: 'rank_unlock',
+    keywords: ['burn', 'veteran'],
+    keyword_params: {
+      burn: { target_scope: 'global', target_filter: 'random_enemy', damage: 5 },
+      veteran: { boost: 1 },
+    },
+    ability_text:
+      'Burn: At end of each round, deal 5 damage to a random enemy unit in any lane. Veteran: +1 base power each round.',
+    flavor_text: 'He broke the chains of his own mortality. Now nothing binds the Black Tyrant.',
+  },
+  {
+    card_id: 'legendary_rank_ashen_khazgoth_endless_swarm',
+    card_name: 'Khazgoth, the Endless Swarm',
+    card_type: 'Unit',
+    faction: 'The Ashen Swarm',
+    rarity: 'Legendary',
+    base_power: 10,
+    optimal_lane: 'Melee',
+    klass: 'Warrior',
+    optimal_lane_bonus: 3,
+    acquisition: 'rank_unlock',
+    keywords: ['swarm', 'veteran'],
+    keyword_params: {
+      swarm: {
+        token_type: 'drone_token',
+        token_power: 3,
+        spawn_count: 2,
+        spawn_pattern: 'adjacent_lanes',
+      },
+      veteran: { boost: 1 },
+    },
+    ability_text:
+      'Swarm: When played, spawn two 3-power Drone tokens in adjacent lanes. Veteran: +1 base power each round.',
+    flavor_text: 'The Hive King died a thousand times. The Swarm only grew.',
+  },
+  {
+    card_id: 'legendary_rank_feral_vasha_eleventh_name',
+    card_name: 'Vasha, the Eleventh Name',
+    card_type: 'Unit',
+    faction: 'The Feral Hollow',
+    rarity: 'Legendary',
+    base_power: 9,
+    optimal_lane: 'Ranged',
+    klass: 'Mage',
+    optimal_lane_bonus: 3,
+    acquisition: 'rank_unlock',
+    keywords: ['burn', 'ritual'],
+    keyword_params: {
+      burn: { target_scope: 'global', target_filter: 'random_enemy', damage: 3 },
+      ritual: { mode: 'optional_single' },
+    },
+    ability_text:
+      'Ritual: You may sacrifice an allied unit on play to add its base power. Burn: At end of each round, deal 3 damage to a random enemy in any lane.',
+    flavor_text: 'Ten names she shed like skins. The eleventh she carved into the world itself.',
+  },
+  {
+    card_id: 'legendary_rank_arborea_sylvara_wildheart_throne',
+    card_name: 'Sylvara, the Wildheart Throne',
+    card_type: 'Unit',
+    faction: 'The Arborea Kingdom',
+    rarity: 'Legendary',
+    base_power: 9,
+    optimal_lane: 'Ranged',
+    klass: 'Healer',
+    optimal_lane_bonus: 3,
+    acquisition: 'rank_unlock',
+    keywords: ['rally', 'burn'],
+    keyword_params: {
+      rally: { boost: 2, scope: 'global', faction_filter: 'Arborea Kingdom' },
+      burn: { target_scope: 'lane', target_filter: 'random_enemy', damage: 2 },
+    },
+    ability_text:
+      'Rally: All other allied Arborea units in any lane gain +2 power. Burn: At end of each round, deal 2 damage to a random enemy in this lane.',
+    flavor_text: 'The Greenmother set aside her crown and became the forest\'s own will.',
+  },
 ];
+
+// Release 1.3.0 — the subset of EXPANSION_CARDS that is NEW in 1.3.0 (4 imported
+// units + 6 ascended boss legendaries). seed-firestore's --new-only mode writes
+// ONLY these card docs, so a 1.3.0 deploy never rewrites the 144 already-shipped
+// cards (which would blank their image_url). Keep in sync when adding/removing
+// 1.3.0 cards.
+export const NEW_IN_1_3_0_CARD_IDS = new Set<string>([
+  'uncommon_iron_pact_mechanic',
+  'uncommon_iron_pact_shieldwarden',
+  'common_feral_hollow_looter_ghoul',
+  'epic_feral_hollow_necromancer',
+  'legendary_rank_vanguard_aldric_ascendant',
+  'legendary_rank_iron_pact_brunhild_worldforge',
+  'legendary_rank_obsidian_vexarion_unbound',
+  'legendary_rank_ashen_khazgoth_endless_swarm',
+  'legendary_rank_feral_vasha_eleventh_name',
+  'legendary_rank_arborea_sylvara_wildheart_throne',
+]);

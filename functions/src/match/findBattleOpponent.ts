@@ -13,6 +13,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { anonymizedNameFor } from '../lib/anonymizedNames';
+import { tierPowerBias } from '../lib/rankTiers';
 import type { SavedDeck } from '../types/savedDeck';
 
 const TOLERANCE_TIERS = [25, 50, 100] as const;
@@ -44,7 +45,10 @@ export async function resolveBattleOpponent(
   playerDeck: SavedDeck,
   db: admin.firestore.Firestore,
 ): Promise<ResolvedBattleOpponent | null> {
-  const candidates = await queryCandidatePool(uid, playerDeck, db);
+  // Release 1.3.0 — bias the opponent power window upward by the player's tier
+  // so higher-ranked players face stronger decks.
+  const tierBias = await readPlayerTierBias(uid, db);
+  const candidates = await queryCandidatePool(uid, playerDeck, db, tierBias);
 
   if (candidates.length === 0) {
     return null;
@@ -62,20 +66,40 @@ export async function resolveBattleOpponent(
 
 type CandidateEntry = { deck: SavedDeck; sourceUid: string };
 
+async function readPlayerTierBias(
+  uid: string,
+  db: admin.firestore.Firestore,
+): Promise<number> {
+  try {
+    const snap = await db.collection('player_stats').doc(uid).get();
+    const points = snap.exists
+      ? ((snap.data()?.battle_rank_points as number) ?? 0)
+      : 0;
+    return tierPowerBias(points);
+  } catch {
+    return 0; // matchmaking must not fail on a stats read error.
+  }
+}
+
 async function queryCandidatePool(
   uid: string,
   playerDeck: SavedDeck,
   db: admin.firestore.Firestore,
+  tierBias = 0,
 ): Promise<CandidateEntry[]> {
   const power = playerDeck.power_score;
+  // Tier-biased center for the ±tolerance window. The final fallback below
+  // still keys off the player's raw power so a thin pool degrades gracefully
+  // (strongest available real deck) rather than jumping straight to fresh AI.
+  const center = power + tierBias;
   const faction = playerDeck.faction;
 
   // Build the set of opted-out uids once so we don't re-query per tier.
   const optedOutUids = await readOptedOutUids(db);
 
   for (const tolerance of TOLERANCE_TIERS) {
-    const min = power - tolerance;
-    const max = power + tolerance;
+    const min = center - tolerance;
+    const max = center + tolerance;
 
     const snap = await db
       .collectionGroup('decks')

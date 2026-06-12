@@ -22,6 +22,10 @@ type CardBase = {
   optimal_lane_bonus?: number;
   ability_text?: string;
   flavor_text?: string;
+  // Release 1.3.0 — 'summon' (in the gacha pool, the default for every existing
+  // card) vs 'rank_unlock' (Battle Mode tier-ladder reward; never summonable or
+  // craftable). Absent on legacy docs until re-seeded; treat missing as 'summon'.
+  acquisition?: 'summon' | 'rank_unlock';
 };
 
 export type UnitCard = CardBase & {

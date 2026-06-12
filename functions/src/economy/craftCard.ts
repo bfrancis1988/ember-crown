@@ -42,6 +42,14 @@ export const craftCard = onCall<CraftInput, Promise<CraftResult>>(
       throw new HttpsError('not-found', `Card not found: ${cardId}`);
     }
     const cardData = libSnap.data()!;
+    // Release 1.3.0 — rank_unlock cards (Battle Mode tier-ladder rewards) cannot
+    // be crafted. Legacy docs without the field default to craftable.
+    if ((cardData.acquisition ?? 'summon') !== 'summon') {
+      throw new HttpsError(
+        'failed-precondition',
+        'This card cannot be crafted; it is earned through the Battle Mode ladder.'
+      );
+    }
     const rarity = cardData.rarity as Rarity;
     const dustCost = CRAFT_DUST_COSTS[rarity];
 
