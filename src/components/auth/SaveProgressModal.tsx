@@ -18,6 +18,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../../contexts/AuthContext';
 
 export type SaveProgressTrigger =
@@ -37,7 +38,8 @@ type ErrorState =
   | { kind: 'none' }
   | { kind: 'message'; text: string }
   | { kind: 'email_in_use' }
-  | { kind: 'google_in_use' };
+  | { kind: 'google_in_use' }
+  | { kind: 'apple_in_use' };
 
 export function SaveProgressModal({
   visible,
@@ -45,7 +47,12 @@ export function SaveProgressModal({
   onUpgradeSuccess,
   trigger,
 }: SaveProgressModalProps) {
-  const { upgradeAnonymousAccount, upgradeAnonymousWithGoogle, signOut } = useAuth();
+  const {
+    upgradeAnonymousAccount,
+    upgradeAnonymousWithGoogle,
+    upgradeAnonymousWithApple,
+    signOut,
+  } = useAuth();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -83,7 +90,7 @@ export function SaveProgressModal({
       onUpgradeSuccess?.();
       onClose();
     } catch (err: unknown) {
-      setError(mapFirebaseError(err));
+      setError(mapFirebaseError(err, 'email'));
       setIsSubmitting(false);
     }
   };
@@ -101,7 +108,25 @@ export function SaveProgressModal({
       onUpgradeSuccess?.();
       onClose();
     } catch (err: unknown) {
-      setError(mapFirebaseError(err));
+      setError(mapFirebaseError(err, 'google'));
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAppleUpgrade = async () => {
+    setIsSubmitting(true);
+    setError({ kind: 'none' });
+    try {
+      const { cancelled } = await upgradeAnonymousWithApple();
+      if (cancelled) {
+        setIsSubmitting(false);
+        return;
+      }
+      resetState();
+      onUpgradeSuccess?.();
+      onClose();
+    } catch (err: unknown) {
+      setError(mapFirebaseError(err, 'apple'));
       setIsSubmitting(false);
     }
   };
@@ -120,7 +145,9 @@ export function SaveProgressModal({
   };
 
   const credentialInUse =
-    error.kind === 'email_in_use' || error.kind === 'google_in_use';
+    error.kind === 'email_in_use' ||
+    error.kind === 'google_in_use' ||
+    error.kind === 'apple_in_use';
 
   return (
     <Modal
@@ -214,6 +241,28 @@ export function SaveProgressModal({
                 </Pressable>
               </View>
             )}
+            {error.kind === 'apple_in_use' && (
+              <View style={styles.errorBlock}>
+                <Text style={styles.errorText}>
+                  This Apple account is already linked to another account. You
+                  can sign in with it instead — note that doing so will end this
+                  guest session and your guest progress will be lost.
+                </Text>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    pressed && styles.pressed,
+                    isSubmitting && styles.disabledButton,
+                  ]}
+                  onPress={handleSwitchToSignIn}
+                  disabled={isSubmitting}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    Sign Out & Sign In
+                  </Text>
+                </Pressable>
+              </View>
+            )}
 
             <Pressable
               style={({ pressed }) => [
@@ -243,6 +292,31 @@ export function SaveProgressModal({
               <Text style={styles.googleButtonText}>Save with Google</Text>
             </Pressable>
 
+            {/* iOS only — Apple's official button component, gated so Android
+                never renders it. Wrapped to disable while submitting or after a
+                collision, since the native button has no `disabled` prop. */}
+            {Platform.OS === 'ios' && (
+              <View
+                style={[
+                  styles.appleButtonWrap,
+                  (isSubmitting || credentialInUse) && styles.disabledButton,
+                ]}
+                pointerEvents={isSubmitting || credentialInUse ? 'none' : 'auto'}
+              >
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={
+                    AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
+                  }
+                  buttonStyle={
+                    AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                  }
+                  cornerRadius={8}
+                  style={styles.appleButton}
+                  onPress={handleAppleUpgrade}
+                />
+              </View>
+            )}
+
             <Pressable
               style={({ pressed }) => [
                 styles.tertiaryButton,
@@ -260,13 +334,20 @@ export function SaveProgressModal({
   );
 }
 
-function mapFirebaseError(err: unknown): ErrorState {
+function mapFirebaseError(
+  err: unknown,
+  provider: 'email' | 'google' | 'apple',
+): ErrorState {
   const code = getFirebaseErrorCode(err);
   switch (code) {
     case 'auth/email-already-in-use':
       return { kind: 'email_in_use' };
     case 'auth/credential-already-in-use':
-      return { kind: 'google_in_use' };
+      // Both OAuth providers surface the same code on a duplicate link; the
+      // provider arg disambiguates which friendly recovery block to show.
+      return provider === 'apple'
+        ? { kind: 'apple_in_use' }
+        : { kind: 'google_in_use' };
     case 'auth/weak-password':
       return {
         kind: 'message',
@@ -365,6 +446,13 @@ const styles = StyleSheet.create({
     color: '#1f1f1f',
     fontSize: 16,
     fontWeight: '600',
+  },
+  appleButtonWrap: {
+    marginTop: 12,
+  },
+  appleButton: {
+    height: 48,
+    width: '100%',
   },
   primaryButtonText: {
     color: '#fff',

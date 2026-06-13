@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.1 — 2026-06-13
+
+### New features
+
+- Sign in with Apple, available on the login screen and the Save
+  Progress prompt (iOS).
+
 ## v1.3.0 — 2026-06-12
 
 ### New features

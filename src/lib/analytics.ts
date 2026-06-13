@@ -45,7 +45,7 @@ async function safeLog(eventName: string, params?: Record<string, unknown>): Pro
 }
 
 export const Analytics = {
-  signup: (method: 'email' | 'google') =>
+  signup: (method: 'email' | 'google' | 'apple') =>
     safeLog('sign_up', { method }),
 
   tutorialComplete: () =>

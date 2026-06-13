@@ -16,11 +16,13 @@ import {
 import { useRouter } from 'expo-router';
 import { Eye, EyeOff, Play } from 'lucide-react-native';
 import { FirebaseError } from 'firebase/app';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Analytics } from '../../src/lib/analytics';
 
 export default function LoginScreen() {
-  const { signInWithEmail, signUpWithEmail, signInAsGuest, signInWithGoogle } = useAuth();
+  const { signInWithEmail, signUpWithEmail, signInAsGuest, signInWithGoogle, signInWithApple } =
+    useAuth();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -94,6 +96,31 @@ export default function LoginScreen() {
       }
       const message = err instanceof Error ? err.message : 'Unknown error';
       Alert.alert('Google sign-in failed', message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAppleSignIn = async () => {
+    setIsSubmitting(true);
+    try {
+      const { cancelled, isNewUser } = await signInWithApple();
+      if (cancelled) return;
+      if (isNewUser) Analytics.signup('apple');
+      router.replace('/home');
+    } catch (err: unknown) {
+      if (
+        err instanceof FirebaseError &&
+        err.code === 'auth/account-exists-with-different-credential'
+      ) {
+        Alert.alert(
+          'Account already exists',
+          'An account with this email already exists. Please sign in with your email and password instead.',
+        );
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      Alert.alert('Apple sign-in failed', message);
     } finally {
       setIsSubmitting(false);
     }
@@ -206,6 +233,24 @@ export default function LoginScreen() {
       >
         <Text style={styles.googleButtonText}>Continue with Google</Text>
       </TouchableOpacity>
+
+      {/* iOS only — Sign in with Apple has no Android equivalent and Apple
+          does not require one. Uses Apple's official button component so it
+          meets their design-compliance requirements. */}
+      {Platform.OS === 'ios' && (
+        <View
+          style={[styles.appleButtonWrap, isSubmitting && styles.buttonDisabled]}
+          pointerEvents={isSubmitting ? 'none' : 'auto'}
+        >
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+            cornerRadius={8}
+            style={styles.appleButton}
+            onPress={handleAppleSignIn}
+          />
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -343,5 +388,12 @@ const styles = StyleSheet.create({
     color: '#1f1f1f',
     fontSize: 16,
     fontWeight: '600',
+  },
+  appleButtonWrap: {
+    marginTop: 12,
+  },
+  appleButton: {
+    height: 48,
+    width: '100%',
   },
 });

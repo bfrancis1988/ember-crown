@@ -11,6 +11,7 @@ import {
   signInAnonymously,
   EmailAuthProvider,
   GoogleAuthProvider,
+  OAuthProvider,
   linkWithCredential,
   signInWithCredential,
   getAdditionalUserInfo,
@@ -18,6 +19,8 @@ import {
   signOut as firebaseSignOut,
   User,
 } from 'firebase/auth';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
 import { auth } from '../lib/firebase';
 import { GoogleSignin } from '../lib/googleSignin';
 
@@ -29,7 +32,9 @@ type AuthContextValue = {
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInAsGuest: () => Promise<void>;
   signInWithGoogle: () => Promise<{ cancelled: boolean; isNewUser: boolean }>;
+  signInWithApple: () => Promise<{ cancelled: boolean; isNewUser: boolean }>;
   upgradeAnonymousWithGoogle: () => Promise<{ cancelled: boolean }>;
+  upgradeAnonymousWithApple: () => Promise<{ cancelled: boolean }>;
   upgradeAnonymousAccount: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -98,6 +103,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { cancelled: false, isNewUser };
   };
 
+  // Runs the native Apple sign-in sheet and returns a Firebase credential, or
+  // null if the user dismissed the sheet. Shared by sign-in and the guest
+  // upgrade — mirrors getGoogleCredential. iOS-only: callers gate the UI on
+  // Platform.OS === 'ios', so this is never reached on Android.
+  //
+  // Nonce flow (replay protection, required by Firebase for Apple): we generate
+  // a random raw nonce, send its SHA-256 hash to Apple (embedded in the returned
+  // identity token), and hand the RAW nonce to OAuthProvider.credential so
+  // Firebase can re-hash and verify it against the token.
+  //
+  // Apple returns the user's full name ONLY on the first authorization. We
+  // deliberately ignore it: profile creation in usePlayerProfile hardcodes the
+  // username ('Guest_Commander'), exactly as the Google path does, so there is
+  // no first-time-only name to capture or persist.
+  const getAppleCredential = async (): Promise<AuthCredential | null> => {
+    const rawNonce = Crypto.randomUUID();
+    const hashedNonce = await Crypto.digestStringAsync(
+      Crypto.CryptoDigestAlgorithm.SHA256,
+      rawNonce,
+    );
+    let appleCredential: AppleAuthentication.AppleAuthenticationCredential;
+    try {
+      appleCredential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+        nonce: hashedNonce,
+      });
+    } catch (err: unknown) {
+      // User dismissed the Apple sheet — treat as a cancel, not an error,
+      // matching the Google path's null return.
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code: unknown }).code === 'ERR_REQUEST_CANCELED'
+      ) {
+        return null;
+      }
+      throw err;
+    }
+    const idToken = appleCredential.identityToken;
+    if (!idToken) {
+      throw new Error('Apple sign-in did not return an identity token.');
+    }
+    return new OAuthProvider('apple.com').credential({ idToken, rawNonce });
+  };
+
+  // Native Apple sheet → Firebase credential. Flows through the same
+  // onAuthStateChanged listener as every other sign-in, so a new account gets a
+  // profile + onboarding via usePlayerProfile. Mirrors signInWithGoogle.
+  const signInWithApple = async (): Promise<{ cancelled: boolean; isNewUser: boolean }> => {
+    const credential = await getAppleCredential();
+    if (!credential) return { cancelled: true, isNewUser: false };
+    const result = await signInWithCredential(auth, credential);
+    const isNewUser = getAdditionalUserInfo(result)?.isNewUser ?? false;
+    return { cancelled: false, isNewUser };
+  };
+
   // Links a Google credential onto the current anonymous user, preserving the
   // guest's UID and all their progress — mirrors upgradeAnonymousAccount. Throws
   // auth/credential-already-in-use if that Google account is already attached to
@@ -108,6 +173,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('No signed-in user to upgrade.');
     }
     const credential = await getGoogleCredential();
+    if (!credential) return { cancelled: true };
+    await linkWithCredential(currentUser, credential);
+    return { cancelled: false };
+  };
+
+  // Links an Apple credential onto the current anonymous user, preserving the
+  // guest's UID and all their progress — mirrors upgradeAnonymousWithGoogle.
+  // Throws auth/credential-already-in-use if that Apple account is already
+  // attached to a different account, for the caller to map to a UI message.
+  const upgradeAnonymousWithApple = async (): Promise<{ cancelled: boolean }> => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('No signed-in user to upgrade.');
+    }
+    const credential = await getAppleCredential();
     if (!credential) return { cancelled: true };
     await linkWithCredential(currentUser, credential);
     return { cancelled: false };
@@ -139,7 +219,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signUpWithEmail,
     signInAsGuest,
     signInWithGoogle,
+    signInWithApple,
     upgradeAnonymousWithGoogle,
+    upgradeAnonymousWithApple,
     upgradeAnonymousAccount,
     signOut,
   };
