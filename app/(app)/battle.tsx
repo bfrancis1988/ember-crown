@@ -32,6 +32,7 @@ import { usePlayerStats } from '../../src/hooks/usePlayerStats';
 import { useTierUp } from '../../src/hooks/useTierUp';
 import { RankProgressBar } from '../../src/components/level/RankProgressBar';
 import { TierUpCelebration } from '../../src/components/level/TierUpCelebration';
+import { AccentPanel } from '../../src/components/common/AccentPanel';
 import type { InitializeNewMatchResult } from '../../src/types/matchActions';
 
 const TOTAL_STAGES = 54;
@@ -202,21 +203,22 @@ function HeroCard({
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
-        styles.heroCard,
-        { borderLeftColor: accent },
+        styles.heroPressable,
         pressed && !disabled && styles.heroCardPressed,
         disabled && styles.heroCardDisabled,
       ]}
     >
-      <Text style={styles.heroTitle}>{title}</Text>
-      <Text style={styles.heroSubtitle}>{subtitle}</Text>
-      <View style={[styles.heroCta, { backgroundColor: ctaBackground }]}>
-        {loading ? (
-          <ActivityIndicator color="#111" />
-        ) : (
-          <Text style={[styles.heroCtaText, { color: ctaTextColor }]}>{cta}</Text>
-        )}
-      </View>
+      <AccentPanel accent={accent} radius={16} contentStyle={styles.heroContent}>
+        <Text style={styles.heroTitle}>{title}</Text>
+        <Text style={styles.heroSubtitle}>{subtitle}</Text>
+        <View style={[styles.heroCta, { backgroundColor: ctaBackground }]}>
+          {loading ? (
+            <ActivityIndicator color="#111" />
+          ) : (
+            <Text style={[styles.heroCtaText, { color: ctaTextColor }]}>{cta}</Text>
+          )}
+        </View>
+      </AccentPanel>
     </Pressable>
   );
 }
@@ -271,15 +273,12 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 32,
   },
-  heroCard: {
-    backgroundColor: 'rgba(20, 20, 26, 0.85)',
-    borderRadius: 12,
-    borderLeftWidth: 4,
-    borderColor: '#222',
-    borderWidth: StyleSheet.hairlineWidth,
+  heroPressable: {
+    marginBottom: 14,
+  },
+  heroContent: {
     paddingVertical: 22,
     paddingHorizontal: 20,
-    marginBottom: 14,
     minHeight: 160,
     justifyContent: 'space-between',
   },

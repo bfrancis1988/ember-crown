@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.3.2 — 2026-06-19
+
+### Polish
+
+- Dark-fantasy visual styling pass on the Forge and Battle card
+  panels: richer accent borders, deep gradient fills, and a soft
+  accent-colored glow so cards lift off the background. Forge
+  summon banners are tinted by rarity tier; Battle cards keep
+  their own identity colors (rank tier, faction, mode). Cosmetic
+  only — no gameplay, economy, or balance changes.
+
 ## v1.3.1 — 2026-06-13
 
 ### New features

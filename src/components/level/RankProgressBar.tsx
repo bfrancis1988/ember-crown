@@ -5,6 +5,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { tierProgress, TIER_COLORS, TIERS } from '../../lib/rankTiers';
+import { AccentPanel } from '../common/AccentPanel';
 
 type Props = {
   points: number;
@@ -17,7 +18,7 @@ export function RankProgressBar({ points }: Props) {
   const nextTier = p.isMax ? null : TIERS[p.index + 1];
 
   return (
-    <View style={[styles.card, { borderColor: color }]}>
+    <AccentPanel accent={color} radius={12} style={styles.card} contentStyle={styles.content}>
       <View style={styles.headerRow}>
         <View style={styles.left}>
           <Text style={styles.label}>BATTLE RANK</Text>
@@ -39,18 +40,17 @@ export function RankProgressBar({ points }: Props) {
           ? 'Top tier reached.'
           : `${p.pointsToNext} points to ${nextTier}`}
       </Text>
-    </View>
+    </AccentPanel>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(20, 20, 26, 0.85)',
-    borderRadius: 12,
-    borderWidth: 1,
+    marginBottom: 14,
+  },
+  content: {
     paddingVertical: 14,
     paddingHorizontal: 16,
-    marginBottom: 14,
   },
   headerRow: {
     flexDirection: 'row',
