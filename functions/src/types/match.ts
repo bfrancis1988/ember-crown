@@ -10,7 +10,8 @@ export type { ScriptedAction };
 export type MatchStatus = 'in_progress' | 'game_over' | 'cancelled';
 export type Side = 'player_a' | 'player_b';
 export type BotDifficulty = 'standard' | 'easy' | 'boss';
-export type MatchMode = 'solo' | 'tutorial' | 'campaign' | 'battle_mode';
+// Release 1.4.0 — 'event_boss': a Boss Gauntlet fight from the weekly event.
+export type MatchMode = 'solo' | 'tutorial' | 'campaign' | 'battle_mode' | 'event_boss';
 
 export type MatchSession = {
   match_id: string;
@@ -70,6 +71,10 @@ export type MatchSession = {
   battle_opponent_power_score?: number;
   battle_opponent_faction?: string;
 
+  // Release 1.4.0 — set only when mode === 'event_boss'.
+  event_boss_id?: string;
+  event_boss_name?: string;
+
   // Release 1.1.0 — quest tracking. Frozen at init time; counters
   // accumulate over the life of the match and are settled into
   // quest_progress at claim time. All optional / default 0 for lazy
@@ -103,6 +108,8 @@ export type MatchSessionInit = Pick<MatchSession,
   battle_opponent_display_name?: string;
   battle_opponent_power_score?: number;
   battle_opponent_faction?: string;
+  event_boss_id?: string;
+  event_boss_name?: string;
 };
 
 export function makeInitialMatchSession(init: MatchSessionInit, now: Timestamp): MatchSession {
@@ -117,6 +124,8 @@ export function makeInitialMatchSession(init: MatchSessionInit, now: Timestamp):
     battle_opponent_display_name,
     battle_opponent_power_score,
     battle_opponent_faction,
+    event_boss_id,
+    event_boss_name,
     ...rest
   } = init;
   return {
@@ -144,6 +153,8 @@ export function makeInitialMatchSession(init: MatchSessionInit, now: Timestamp):
       bot_scripted_action_index: 0,
     } : {}),
     ...(stage_id !== undefined ? { stage_id } : {}),
+    ...(event_boss_id !== undefined ? { event_boss_id } : {}),
+    ...(event_boss_name !== undefined ? { event_boss_name } : {}),
     bot_debuff_strength: bot_debuff_strength ?? 2,
     bot_extra_round_draw: bot_extra_round_draw ?? 0,
     ...(battle_opponent_deck_id !== undefined

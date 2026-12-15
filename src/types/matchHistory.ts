@@ -7,7 +7,7 @@
 import { Timestamp } from 'firebase/firestore';
 import type { MatchMode } from './match';
 
-export type MatchHistoryMode = Extract<MatchMode, 'solo' | 'campaign' | 'battle_mode'>;
+export type MatchHistoryMode = Extract<MatchMode, 'solo' | 'campaign' | 'battle_mode' | 'event_boss'>;
 
 export type MatchHistoryEntry = {
   player_id: string;

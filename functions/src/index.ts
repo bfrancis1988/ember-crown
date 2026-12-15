@@ -32,3 +32,4 @@ export { assignQuests } from './quests/assignQuests';
 export { claimQuest } from './quests/claimQuest';
 export { dailyQuestReset } from './quests/dailyQuestReset';
 export { weeklyQuestReset } from './quests/weeklyQuestReset';
+export { syncEventState } from './events/syncEventState';

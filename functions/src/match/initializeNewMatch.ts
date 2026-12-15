@@ -32,9 +32,11 @@ import {
 import type { InitializeNewMatchResult } from '../types/actions';
 import type { CampaignStage } from '../types/campaign';
 import type { SavedDeck } from '../types/savedDeck';
+import { bossDeckRarity, resolveCurrentEventBoss } from '../events/eventBoss';
+import type { EventBossDef } from '../events/eventTypes';
 
 type InitializeNewMatchInput = {
-  mode?: 'solo' | 'tutorial' | 'campaign' | 'battle_mode';
+  mode?: 'solo' | 'tutorial' | 'campaign' | 'battle_mode' | 'event_boss';
   stage_id?: string;
   // Battle Mode: deck_id of the player's saved deck. Required when
   // mode === 'battle_mode'.
@@ -76,6 +78,8 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
     // faced + the anonymized opponent name.
     let battleOpponentDeck: SavedDeck | null = null;
     let battleOpponentDisplayName: string | null = null;
+    // Release 1.4.0 — Boss Gauntlet opponent for mode='event_boss'.
+    let eventBoss: EventBossDef | null = null;
 
     if (mode === 'tutorial') {
       if (profile.tutorial_completed) {
@@ -218,6 +222,34 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
           faction: playerDeck.faction,
         });
       }
+    } else if (mode === 'event_boss') {
+      // Release 1.4.0 — Boss Gauntlet. Refuses unless the weekly loop is on
+      // and this is the player's boss week.
+      eventBoss = await resolveCurrentEventBoss(uid, db);
+      const deckSnap = await db
+        .collection('player_active_decks').doc(uid)
+        .collection('slots').get();
+      if (deckSnap.size !== DECK_SIZE) {
+        throw new HttpsError(
+          'failed-precondition',
+          `Active deck must have exactly ${DECK_SIZE} cards (has ${deckSnap.size}).`,
+        );
+      }
+      playerACardIds = deckSnap.docs.map((d) => d.data().card_id as string);
+      playerACommanderId = profile.selected_commander as string;
+      const maxRarity = await getPlayerActiveDeckMaxRarity(uid, db);
+      playerBCardIds = await buildBotDeckCardIds(
+        eventBoss.faction,
+        db,
+        bossDeckRarity(maxRarity),
+      );
+      botCommanderId = await pickBotCommander(eventBoss.faction, db);
+      logger.info('Event boss match', {
+        uid,
+        boss_id: eventBoss.boss_id,
+        bot_faction: eventBoss.faction,
+        max_rarity: bossDeckRarity(maxRarity),
+      });
     } else {
       // 2. Active deck (15 slots)
       const deckSnap = await db
@@ -247,7 +279,7 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
       });
     }
 
-    // Resolve boss rules (campaign-only). These shape match init: pre-activate
+    // Resolve boss rules (campaign bosses and, since 1.4.0, event bosses). These shape match init: pre-activate
     // bot commander, override debuff strength, grant extra round draws, and/or
     // pre-place cards in a lane.
     let bossDebuffStrength: number | undefined;
@@ -256,8 +288,9 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
     let bossCommanderActiveLane: Lane | null = null;
     const preplacedCardsForB: Array<{ card_id: string; lane: Lane }> = [];
 
-    if (campaignStage?.boss_special_rules) {
-      const rules = campaignStage.boss_special_rules;
+    const bossRules = campaignStage?.boss_special_rules ?? eventBoss?.rules;
+    if (bossRules) {
+      const rules = bossRules;
       if (rules.commander_pre_activated) {
         const cmdSnap = await db
           .collection('commander_library')
@@ -344,6 +377,9 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
           : {}),
         ...(battleOpponentDisplayName
           ? { battle_opponent_display_name: battleOpponentDisplayName }
+          : {}),
+        ...(eventBoss
+          ? { event_boss_id: eventBoss.boss_id, event_boss_name: eventBoss.name }
           : {}),
       },
       now,

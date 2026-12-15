@@ -132,7 +132,7 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
       const progressRef = db.collection('player_campaign_progress').doc(uid);
       const profileRef = db.collection('player_profiles').doc(uid);
 
-      if (session.mode === 'solo' || session.mode === 'battle_mode') {
+      if (session.mode === 'solo' || session.mode === 'battle_mode' || session.mode === 'event_boss') {
         // Phase 9.4.5C: Battle Mode reuses the solo reward baseline. No
         // campaign progression, no faction unlocks — just the same coin
         // baseline that solo matches pay.
@@ -240,7 +240,7 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
       let keysEarned: number;
 
       if (isWin) {
-        if (session.mode === 'solo' || session.mode === 'battle_mode') {
+        if (session.mode === 'solo' || session.mode === 'battle_mode' || session.mode === 'event_boss') {
           coinsEarned = Math.floor(SOLO_WIN_COIN_BASELINE * AD_WIN_MULTIPLIER);
           shardsEarned = Math.floor(baseShards * AD_WIN_MULTIPLIER);
           keysEarned = 0;
@@ -251,7 +251,7 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
           keysEarned = baseKeys;
         }
       } else {
-        if (session.mode === 'solo' || session.mode === 'battle_mode') {
+        if (session.mode === 'solo' || session.mode === 'battle_mode' || session.mode === 'event_boss') {
           coinsEarned = Math.floor(MATCH_REWARD_COINS_LOSS * AD_WIN_MULTIPLIER);
           shardsEarned = 0;
           keysEarned = 0;
