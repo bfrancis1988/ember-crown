@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.4.0 — unreleased
+
+### New features
+
+- Events. A daily event that changes each day of the week, a weekly
+  event that rotates every week (Faction War, Boss Gauntlet, Forge Week,
+  Lane Lord), and a 4-week season: finish 3 of 4 weekly events for a
+  season chest and a badge. Titles at 3, 6 and 13 badges.
+- Boss Gauntlet: on boss weeks, fight that week's boss from the Events
+  screen. Bosses use existing cards with campaign-style boss rules.
+- Holiday events (Frostfall, The Greening, Crown Day, Summer Siege,
+  Night of the Hallow, Ashes of the Crown) sit on top of the loops.
+- Days and weeks follow the player's own time zone. Bonuses are paid
+  automatically when a goal is met.
+
+### Notes
+
+- Everything is off until `config/live` is switched on
+  (`npx tsx scripts/setEventSwitch.ts --on`). Server-side event content
+  lives in functions/src/events/eventDefinitions.ts.
+- Built on top of 1.3.2 (versionCode 23, iOS build 18).
+
 ## v1.3.2 — 2026-06-19
 
 ### Polish

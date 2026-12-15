@@ -146,6 +146,23 @@ These are documented as accepted-risk-for-v1 in the codebase:
 - **Decks:** saveDeck, deleteSavedDeck, setActiveSavedDeck
 - **Battle Mode:** findBattleOpponent
 - **Campaign:** recordCampaignWin
+- **Events (1.4.0):** syncEventState (plus event counting inside
+  settleInTx and mode 'event_boss' in initializeNewMatch)
+
+## Events (Release 1.4.0)
+
+- Content and bonus sizes: `functions/src/events/eventDefinitions.ts`
+  (server only; a functions deploy changes them, no app build).
+- Pure rules + calendar: `eventRules.ts`, `eventCalendar.ts` (tested in
+  `functions/src/__tests__/events/`). Days follow the player's time zone,
+  saved by `syncEventState`; a time-zone change is allowed once a week.
+- Counting: `settleInTx` calls `prepareEventsInTx` (reads) and
+  `commitEventsInTx` (writes), so every quest-counting path also counts
+  events. Bonuses pay automatically into `player_wallets`.
+- The switch: Firestore `config/live` {daily_loop, weekly_loop,
+  special_event_id}. Missing = off. Use `scripts/setEventSwitch.ts`.
+- Balance: `npx tsx scripts/simulateEventEconomy.ts` before changing
+  bonus sizes or turning loops on.
 
 ## Development conventions
 

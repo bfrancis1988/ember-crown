@@ -44,7 +44,7 @@ export function writeMatchHistoryInTx(
   // tutorial; any future mode value not in MatchHistoryMode would land
   // here and be skipped rather than crash the claim.
   const mode = session.mode as MatchHistoryMode;
-  if (mode !== 'solo' && mode !== 'campaign' && mode !== 'battle_mode') {
+  if (mode !== 'solo' && mode !== 'campaign' && mode !== 'battle_mode' && mode !== 'event_boss') {
     logger.warn('writeMatchHistoryInTx: unexpected mode, skipping', {
       uid,
       match_id: session.match_id,

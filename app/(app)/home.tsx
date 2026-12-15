@@ -31,6 +31,7 @@ import { FACTIONS } from '../../src/lib/factions';
 import type { FactionId } from '../../src/lib/factions';
 import type { CommanderEntry } from '../../src/types/commander';
 import { QuestPreviewLine } from '../../src/components/quests/QuestPreviewLine';
+import { EventBanner } from '../../src/components/events/EventBanner';
 import { usePlayerStats } from '../../src/hooks/usePlayerStats';
 import { useLevelUp } from '../../src/hooks/useLevelUp';
 import { useLevelRewards } from '../../src/hooks/useLevelRewards';
@@ -314,6 +315,8 @@ function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
         {/* Release 1.1.0 — quest preview line, replaces the Daily Check-In
             placeholder. Live subscribes to quest_progress and surfaces
             either the most-progressed daily or a "ready to claim" alert. */}
+        <EventBanner />
+
         <QuestPreviewLine />
 
         {/* Quick Actions */}

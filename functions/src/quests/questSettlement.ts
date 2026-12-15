@@ -25,6 +25,8 @@ import {
   isDailyCycleStale,
   isWeeklyCycleStale,
 } from './questCycles';
+import { activityFromSettlement } from '../events/eventRules';
+import { commitEventsInTx, prepareEventsInTx } from '../events/eventSettlement';
 
 export type MatchOutcome = {
   isVictory: boolean;
@@ -102,6 +104,16 @@ export async function settleInTx(
 ): Promise<void> {
   const progressRef = db.collection('quest_progress').doc(uid);
   const snap = await tx.get(progressRef);
+
+  // Release 1.4.0 — events count the same activity. Reads only; the writes
+  // go in after the quest_progress write below. No-op while config/live
+  // has both loops off.
+  const preparedEvents = await prepareEventsInTx(
+    tx,
+    uid,
+    activityFromSettlement(input.counterIncrements, input.match),
+    db,
+  );
 
   const now = new Date();
   const dailyCycleStart = Timestamp.fromDate(getCurrentDailyCycleStart(now));
@@ -234,6 +246,7 @@ export async function settleInTx(
   } else {
     tx.set(progressRef, progress);
   }
+  commitEventsInTx(tx, uid, preparedEvents, db);
 
   logger.info('Quest settlement applied', {
     uid,

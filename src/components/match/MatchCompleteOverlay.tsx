@@ -712,7 +712,12 @@ export function MatchCompleteOverlay({
   // card → primary CTA). Solo rewards are server-computed, so pre-claim
   // shows a placeholder instead of a number — post-claim renders the actual
   // values returned by claimMatchRewards.
-  if (session.mode === 'solo') {
+  // Release 1.4.0 — Boss Gauntlet fights pay and read like solo matches.
+  if (session.mode === 'solo' || session.mode === 'event_boss') {
+    const soloSubtitle =
+      session.mode === 'event_boss'
+        ? `Boss Gauntlet: ${session.event_boss_name ?? 'Boss'}`
+        : 'Solo Match';
     const isWin = myWins > oppWins;
     const isDraw = myWins === oppWins;
     const soloResultText = isWin ? 'VICTORY' : isDraw ? 'DRAW' : 'DEFEAT';
@@ -729,7 +734,7 @@ export function MatchCompleteOverlay({
             <Animated.Text style={[styles.result, { color: '#d4a04a' }, headerAnimStyle]}>
               {soloResultText}
             </Animated.Text>
-            <Text style={styles.stageSubtitle}>Solo Match</Text>
+            <Text style={styles.stageSubtitle}>{soloSubtitle}</Text>
             <Text style={styles.stageSubtitle}>Rewards already claimed.</Text>
             <Animated.View style={[styles.ctaWrap, ctaAnimStyle]}>
               <TouchableOpacity style={styles.primaryButton} onPress={onReturnHome}>
@@ -751,7 +756,7 @@ export function MatchCompleteOverlay({
             <Animated.Text style={[styles.result, { color: soloResultColor }, headerAnimStyle]}>
               {soloResultText}
             </Animated.Text>
-            <Text style={styles.stageSubtitle}>Solo Match</Text>
+            <Text style={styles.stageSubtitle}>{soloSubtitle}</Text>
             <Text style={styles.score}>
               {myWins} <Text style={styles.scoreDash}>—</Text> {oppWins}
             </Text>
@@ -789,7 +794,7 @@ export function MatchCompleteOverlay({
           <Animated.Text style={[styles.result, { color: soloResultColor }, headerAnimStyle]}>
             {soloResultText}
           </Animated.Text>
-          <Text style={styles.stageSubtitle}>Solo Match</Text>
+          <Text style={styles.stageSubtitle}>{soloSubtitle}</Text>
           <Text style={styles.score}>
             {myWins} <Text style={styles.scoreDash}>—</Text> {oppWins}
           </Text>

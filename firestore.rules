@@ -181,6 +181,20 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // === EVENTS (Release 1.4.0) ===
+    // event_progress: one doc per player (today's event, this week's event,
+    // season boxes, badges). Written only by Cloud Functions
+    // (syncEventState, settleInTx). config/live: the event switch; every
+    // signed-in player reads it, only the Admin SDK writes it.
+    match /event_progress/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+    match /config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
     // === QUEST PROGRESS (Release 1.1.0) ===
     // One doc per player. Active daily + weekly quest assignments,
     // counters, streak-day map. Created and updated only by Cloud
