@@ -705,6 +705,7 @@ function MatchScreenInner() {
       });
       setSelectedInstanceId(null);
       setPendingRitual(null);
+      nudgeBot();
     } catch (err: any) {
       // Play rejected — abort the ghost; the card stays in hand.
       clearFlight(instanceId);
@@ -737,6 +738,15 @@ function MatchScreenInner() {
     setPendingRitual({ instanceId, lane, cardName: entry.card_name });
   }
 
+  // Dec 2026: ask the server to run the bot's reply right away instead of
+  // waiting for the Firestore trigger to arrive. Fire-and-forget: the board
+  // updates through the existing listeners, and the trigger is still there
+  // as a fallback (the server's lock stops a double turn).
+  function nudgeBot() {
+    if (!matchId) return;
+    httpsCallable(functions, 'runBotTurn')({ matchId }).catch(() => {});
+  }
+
   async function handlePass() {
     if (!matchId) return;
     setActionLoading(true);
@@ -745,6 +755,7 @@ function MatchScreenInner() {
       const fn = httpsCallable(functions, 'passTurn');
       await fn({ matchId });
       setSelectedInstanceId(null);
+      nudgeBot();
     } catch (err: any) {
       const msg = err?.message ?? 'Failed to pass.';
       setActionError(msg);

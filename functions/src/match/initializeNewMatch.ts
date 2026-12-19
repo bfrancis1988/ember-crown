@@ -23,6 +23,13 @@ import {
   loadActiveFactionDeck,
 } from './buildMatch';
 import { executeAITurnInternal } from './executeAITurn';
+import {
+  adaptiveLevelOf,
+  campaignSkill,
+  clampSkill,
+  difficultyLabel,
+  eventBossSkill,
+} from './aiSkill';
 import { resolveBattleOpponent } from './findBattleOpponent';
 import {
   TUTORIAL_PLAYER_DECK_CARD_IDS,
@@ -401,6 +408,32 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
     if (bossCommanderPreActivated) {
       matchSession.player_b_commander_used = true;
       matchSession.player_b_commander_active_lane = bossCommanderActiveLane;
+    }
+
+    // Dec 2026 AI upgrade — how sharp the bot plays (aiSkill.ts).
+    // Campaign: climbs with the stage and with factions already cleared.
+    // Solo, Battle Mode, event bosses: mirrors the player's adaptive level.
+    // Tutorial keeps its scripted bot.
+    if (mode !== 'tutorial') {
+      const adaptiveLevel = adaptiveLevelOf(profile);
+      let skill: number;
+      if (mode === 'campaign' && campaignStage) {
+        const progressSnap = await db.collection('player_campaign_progress').doc(uid).get();
+        const progress = (progressSnap.exists ? progressSnap.data()?.progress : null) ?? {};
+        const factionsCleared = Object.values(progress as Record<string, number>).filter(
+          (n) => typeof n === 'number' && n >= 9,
+        ).length;
+        skill = campaignSkill(campaignStage.stage_number, campaignStage.difficulty, factionsCleared);
+      } else if (mode === 'event_boss') {
+        skill = eventBossSkill(adaptiveLevel);
+        matchSession.ai_adaptive = true;
+      } else {
+        skill = clampSkill(adaptiveLevel);
+        matchSession.ai_adaptive = true;
+      }
+      matchSession.ai_skill = Math.round(skill * 1000) / 1000;
+      matchSession.ai_adaptive_level = adaptiveLevel;
+      matchSession.bot_difficulty = difficultyLabel(skill);
     }
 
     // Release 1.1.0 — quest tracking. Persist the human player's faction

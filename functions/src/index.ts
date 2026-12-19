@@ -8,6 +8,7 @@ export { onBoardStateChange } from './match/onBoardStateChange';
 export { onMatchDebuffChange } from './match/onMatchDebuffChange';
 export { playCardToLane } from './match/playCardToLane';
 export { passTurn } from './match/passTurn';
+export { runBotTurn } from './match/runBotTurn';
 export { activateCommander } from './match/activateCommander';
 export { onBothPlayersPassed } from './match/onBothPlayersPassed';
 export { claimMatchRewards } from './match/claimMatchRewards';

@@ -7,7 +7,8 @@
 import { logger } from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { MAX_ROUNDS, END_ROUND_DRAW_COUNT } from '../lib/matchConstants';
+import { MAX_ROUNDS, END_ROUND_DRAW_COUNT, AI_BOT_UID } from '../lib/matchConstants';
+import { nextAdaptiveLevel } from './aiSkill';
 import type { MatchSession } from '../types/match';
 import {
   applyBurnAtRoundEnd,
@@ -238,6 +239,21 @@ export async function executeEndRoundInternal(
     }
   } else {
     sessionUpdates.status = 'game_over';
+
+    // Dec 2026 AI upgrade — in adaptive modes the result nudges the player's
+    // hidden level: up a little on a win, down a little more on a loss
+    // (aiSkill.ts), so the bot settles where the player wins a bit more than
+    // half the time.
+    if (session.ai_adaptive === true && session.player_a_id && session.player_a_id !== AI_BOT_UID) {
+      const finalA = (session.player_a_wins || 0) + aVP;
+      const finalB = (session.player_b_wins || 0) + bVP;
+      const outcome = finalA > finalB ? 'win' : finalA < finalB ? 'loss' : 'draw';
+      batch.set(
+        db.collection('player_profiles').doc(session.player_a_id),
+        { ai_adaptive_level: nextAdaptiveLevel(session.ai_adaptive_level, outcome) },
+        { merge: true },
+      );
+    }
   }
 
   batch.update(sessionRef, sessionUpdates);

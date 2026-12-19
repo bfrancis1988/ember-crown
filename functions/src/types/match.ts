@@ -52,6 +52,15 @@ export type MatchSession = {
 
   bot_difficulty: BotDifficulty;
 
+  // Dec 2026 AI upgrade. Optional: matches created before it have none.
+  // ai_skill: 0..1, how sharp the bot plays (see functions/src/match/aiSkill.ts).
+  // ai_adaptive: true in Solo, Battle Mode and event bosses, where the bot
+  //   mirrors the player and the result moves player_profiles.ai_adaptive_level.
+  // ai_adaptive_level: the player's level when the match started.
+  ai_skill?: number;
+  ai_adaptive?: boolean;
+  ai_adaptive_level?: number;
+
   mode: MatchMode;
   bot_scripted_actions?: ScriptedAction[];
   bot_scripted_action_index?: number;
