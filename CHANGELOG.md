@@ -15,8 +15,36 @@
 - Days and weeks follow the player's own time zone. Bonuses are paid
   automatically when a goal is met.
 
+### Smarter opponents
+
+- The bot now reads the board: optimal-lane bonuses, lane curses, Rally,
+  Cleave and Swarm. It aims Curse and Cleanse where they matter, uses its
+  commander, saves cards in early rounds and passes tactically.
+- Campaign difficulty climbs with each stage, peaks at the boss, and is
+  higher in later factions.
+- Solo, Battle Mode and event bosses adapt to the player: a hidden level
+  rises a little after a win and falls a little more after a loss, so the
+  bot settles where the player wins a bit more than half the time. The bot
+  also eases off when it's ahead in a match and pushes when it's behind.
+- The bot replies faster: the app asks for its move right away (new
+  `runBotTurn` function) instead of waiting for the database trigger, and
+  its first turn no longer stalls when it wins the coin flip.
+
+### Fixes from the Dec 2026 playtest
+
+- Summon no longer fails with "INTERNAL" when a pull unlocks a faction.
+- Solo Match counts only the active faction's deck (was "15 cards
+  (currently 30)" with two finished faction decks).
+- Full-screen title splash while the app loads; Android's system splash
+  shows the crown icon.
+- Commander portraits show faces (Guild Hall, battle, library, onboarding).
+- Battle screen: your commander, Pass and your hand stay pinned at the
+  bottom; only the lanes scroll.
+
 ### Notes
 
+- Deploy functions before releasing the app (`runBotTurn` must exist).
+  Run `node scripts/generate-splash-logo.cjs` before the Android build.
 - Everything is off until `config/live` is switched on
   (`npx tsx scripts/setEventSwitch.ts --on`). Server-side event content
   lives in functions/src/events/eventDefinitions.ts.
