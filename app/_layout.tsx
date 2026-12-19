@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,6 +9,7 @@ import {
 import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
 import { SaveProgressProvider } from '../src/contexts/SaveProgressContext';
 import { GlobalBackground } from '../src/components/navigation/GlobalBackground';
+import { BrandSplash } from '../src/components/navigation/BrandSplash';
 import { usePlayerProfile } from '../src/hooks/usePlayerProfile';
 import { initAdMob } from '../src/lib/admob';
 import { initObservability, setObservabilityUser } from '../src/lib/observability';
@@ -25,11 +26,15 @@ function RootLayoutNav() {
   const { user, isLoading: authLoading } = useAuth();
   const { profile, isLoading: profileLoading } = usePlayerProfile();
   const splashHidden = useRef(false);
+  const [appReady, setAppReady] = useState(false);
 
   const hideSplash = useCallback(() => {
     if (splashHidden.current) return;
     splashHidden.current = true;
+    // The full-screen BrandSplash is already drawn underneath, so hiding the
+    // native splash shows the title art, which then fades out on appReady.
     SplashScreen.hideAsync().catch(() => {});
+    setAppReady(true);
   }, []);
 
   useEffect(() => {
@@ -58,23 +63,26 @@ function RootLayoutNav() {
     hideSplash();
   }, [authLoading, user, profileLoading, profile, hideSplash]);
 
-  if (authLoading) {
-    return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#fff" />
-      </View>
-    );
-  }
-
+  // One BrandSplash instance for the whole start-up, so it doesn't remount
+  // (and restart its timer) when auth finishes loading.
   return (
-    <SaveProgressProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: 'transparent' },
-        }}
-      />
-    </SaveProgressProvider>
+    <>
+      {authLoading ? (
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" color="#fff" />
+        </View>
+      ) : (
+        <SaveProgressProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: 'transparent' },
+            }}
+          />
+        </SaveProgressProvider>
+      )}
+      <BrandSplash ready={appReady} />
+    </>
   );
 }
 

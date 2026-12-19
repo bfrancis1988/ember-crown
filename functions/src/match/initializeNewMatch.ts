@@ -20,6 +20,7 @@ import {
   pickFirstTurn,
   getPlayerBestOwnedRarity,
   getPlayerActiveDeckMaxRarity,
+  loadActiveFactionDeck,
 } from './buildMatch';
 import { executeAITurnInternal } from './executeAITurn';
 import { resolveBattleOpponent } from './findBattleOpponent';
@@ -131,16 +132,20 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
       }
 
       // Player A uses their active deck (same as solo)
-      const deckSnap = await db
-        .collection('player_active_decks').doc(uid)
-        .collection('slots').get();
-      if (deckSnap.size !== DECK_SIZE) {
+      // Only the active faction's slots count: the buffer keeps every
+      // faction's build side by side.
+      const activeDeck = await loadActiveFactionDeck(
+        uid,
+        profile.active_faction as string,
+        db,
+      );
+      if (activeDeck.length !== DECK_SIZE) {
         throw new HttpsError(
           'failed-precondition',
-          `Active deck must have exactly ${DECK_SIZE} cards (has ${deckSnap.size}).`,
+          `Active deck must have exactly ${DECK_SIZE} cards (has ${activeDeck.length}).`,
         );
       }
-      playerACardIds = deckSnap.docs.map((d) => d.data().card_id as string);
+      playerACardIds = activeDeck;
       playerACommanderId = profile.selected_commander as string;
 
       // Player B: Update 1.0.3 — same active-deck rarity cap as solo. The
@@ -149,7 +154,7 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
       // Epics/Legendaries. Now we generate a capped deck from the stage's
       // faction. Boss special rules (debuff strength, extra round draw,
       // starting_lane_buff preplacement) still apply below.
-      const campaignMaxRarity = await getPlayerActiveDeckMaxRarity(uid, db);
+      const campaignMaxRarity = await getPlayerActiveDeckMaxRarity(uid, db, profile.active_faction as string);
       playerBCardIds = await buildBotDeckCardIds(
         campaignStage.faction,
         db,
@@ -226,18 +231,22 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
       // Release 1.4.0 — Boss Gauntlet. Refuses unless the weekly loop is on
       // and this is the player's boss week.
       eventBoss = await resolveCurrentEventBoss(uid, db);
-      const deckSnap = await db
-        .collection('player_active_decks').doc(uid)
-        .collection('slots').get();
-      if (deckSnap.size !== DECK_SIZE) {
+      // Only the active faction's slots count: the buffer keeps every
+      // faction's build side by side.
+      const activeDeck = await loadActiveFactionDeck(
+        uid,
+        profile.active_faction as string,
+        db,
+      );
+      if (activeDeck.length !== DECK_SIZE) {
         throw new HttpsError(
           'failed-precondition',
-          `Active deck must have exactly ${DECK_SIZE} cards (has ${deckSnap.size}).`,
+          `Active deck must have exactly ${DECK_SIZE} cards (has ${activeDeck.length}).`,
         );
       }
-      playerACardIds = deckSnap.docs.map((d) => d.data().card_id as string);
+      playerACardIds = activeDeck;
       playerACommanderId = profile.selected_commander as string;
-      const maxRarity = await getPlayerActiveDeckMaxRarity(uid, db);
+      const maxRarity = await getPlayerActiveDeckMaxRarity(uid, db, profile.active_faction as string);
       playerBCardIds = await buildBotDeckCardIds(
         eventBoss.faction,
         db,
@@ -252,23 +261,27 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
       });
     } else {
       // 2. Active deck (15 slots)
-      const deckSnap = await db
-        .collection('player_active_decks').doc(uid)
-        .collection('slots').get();
-      if (deckSnap.size !== DECK_SIZE) {
+      // Only the active faction's slots count: the buffer keeps every
+      // faction's build side by side.
+      const activeDeck = await loadActiveFactionDeck(
+        uid,
+        profile.active_faction as string,
+        db,
+      );
+      if (activeDeck.length !== DECK_SIZE) {
         throw new HttpsError(
           'failed-precondition',
-          `Active deck must have exactly ${DECK_SIZE} cards (has ${deckSnap.size}).`,
+          `Active deck must have exactly ${DECK_SIZE} cards (has ${activeDeck.length}).`,
         );
       }
-      playerACardIds = deckSnap.docs.map((d) => d.data().card_id as string);
+      playerACardIds = activeDeck;
 
       // 3. Bot side. Update 1.0.3 — cap bot deck rarity at the highest rarity
       // in the player's *active deck*, not their inventory. Stops a player who
       // pulled a Legendary from a non-active faction (Premium Summon) from
       // facing a bot scaled to that rarity.
       const botFaction = profile.active_faction as string;
-      const maxRarity = await getPlayerActiveDeckMaxRarity(uid, db);
+      const maxRarity = await getPlayerActiveDeckMaxRarity(uid, db, profile.active_faction as string);
       playerBCardIds = await buildBotDeckCardIds(botFaction, db, maxRarity);
       playerACommanderId = profile.selected_commander as string;
       botCommanderId = await pickBotCommander(botFaction, db);
@@ -441,19 +454,24 @@ export const initializeNewMatch = onCall<InitializeNewMatchInput, Promise<Initia
       player_b_commander: botCommanderId,
     });
 
-    // If the bot won the coin flip, kick off its turn now.
+    // If the bot won the coin flip, play its first turn now.
     // onMatchTurnChange does not fire on document creation, so we must
-    // invoke executeAITurnInternal directly here. Fire-and-forget: the
-    // client gets its match_id back immediately and observes the bot's
-    // play via its onSnapshot subscription.
+    // invoke executeAITurnInternal directly here. It is AWAITED: Cloud
+    // Functions v2 (Cloud Run) throttles CPU once a request has returned, so
+    // the old fire-and-forget call could stall for a long time after the
+    // client got its match_id. That was the "opponent takes forever to play
+    // at the start of the battle" report. A failure is logged, not thrown, so
+    // the player still gets the match.
     if (firstTurn === 'player_b') {
-      logger.info('Bot won coin flip; dispatching first AI turn', { match_id: matchId });
-      executeAITurnInternal(matchId, db).catch((err) => {
+      logger.info('Bot won coin flip; running first AI turn', { match_id: matchId });
+      try {
+        await executeAITurnInternal(matchId, db);
+      } catch (err: unknown) {
         logger.error('executeAITurn from initializeNewMatch failed', {
           match_id: matchId,
           error: err instanceof Error ? err.message : String(err),
         });
-      });
+      }
     }
 
     return {

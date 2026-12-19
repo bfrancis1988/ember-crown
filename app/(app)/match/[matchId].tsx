@@ -953,6 +953,13 @@ function MatchScreenInner() {
           />
         ))}
 
+      </ScrollView>
+
+      {/* Bottom dock (playtest fix, Dec 2026): your commander, PASS and your
+          hand stay pinned on screen. They used to sit at the end of the
+          scrolling board, so you had to scroll down to see your cards. Only
+          the lanes scroll now. */}
+      <View style={styles.dock}>
         {/* Player commander + Pass row */}
         <View style={styles.commanderRow}>
           <View style={styles.commanderRowLeft}>
@@ -989,7 +996,7 @@ function MatchScreenInner() {
           onLongPressCard={setPreviewInstanceId}
           suppressedIds={suppressedIds}
         />
-      </ScrollView>
+      </View>
 
       {showOverlay ? (
         <MatchCompleteOverlay
@@ -1144,7 +1151,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   boardContent: {
-    paddingBottom: 24,
+    paddingBottom: 8,
+  },
+  dock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(10,10,15,0.92)',
+    paddingTop: 4,
   },
   frontLine: {
     flexDirection: 'row',

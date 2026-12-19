@@ -83,6 +83,7 @@ export function CommanderDetailModal({ commander, factionColor, onClose }: Props
                       source={{ uri: commander.image_url }}
                       style={StyleSheet.absoluteFill}
                       contentFit="cover"
+                      contentPosition="top"
                       transition={200}
                       onError={() => setImageError(true)}
                     />

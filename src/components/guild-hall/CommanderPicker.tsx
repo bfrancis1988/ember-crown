@@ -45,6 +45,9 @@ function CommanderArtSquare({
           source={{ uri: imageUrl! }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
+          // Commander art is portrait: anchor to the top so a short tile
+          // shows the face, not the chest (heads were being cut off).
+          contentPosition="top"
           transition={200}
           onError={() => setError(true)}
         />
@@ -168,7 +171,7 @@ const styles = StyleSheet.create({
   },
   art: {
     width: '100%',
-    height: 56,
+    height: 84,
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 4,

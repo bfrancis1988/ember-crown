@@ -100,9 +100,45 @@ export async function buildBotDeckCardIds(
  * Floor: 'Uncommon' (matches getPlayerBestOwnedRarity). Returned for empty
  * decks too, so a brand-new account with no slots still gets a sane cap.
  */
+/**
+ * Card ids in the player's active-deck buffer that belong to `faction`.
+ *
+ * The buffer (player_active_decks/{uid}/slots) holds every faction's
+ * in-progress build side by side: each slot carries its own `faction`, and the
+ * Guild Hall shows one faction at a time. Counting the whole buffer made a
+ * player with two 15-card faction decks see "Deck must be 15 cards
+ * (currently 30)". Slots written before the faction field existed count as
+ * Vanguard Kingdoms, the same default the client's lazy migration uses.
+ */
+export const LEGACY_SLOT_FACTION = 'Vanguard Kingdoms';
+
+export function slotFaction(data: { faction?: unknown }): string {
+  return typeof data.faction === 'string' && data.faction.length > 0
+    ? data.faction
+    : LEGACY_SLOT_FACTION;
+}
+
+export async function loadActiveFactionDeck(
+  uid: string,
+  faction: string,
+  db: Firestore,
+): Promise<string[]> {
+  const slotsSnap = await db
+    .collection('player_active_decks')
+    .doc(uid)
+    .collection('slots')
+    .get();
+  return slotsSnap.docs
+    .map((d) => d.data())
+    .filter((data) => slotFaction(data) === faction)
+    .map((data) => data.card_id as string | undefined)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
 export async function getPlayerActiveDeckMaxRarity(
   uid: string,
   db: Firestore,
+  faction?: string,
 ): Promise<Rarity> {
   const slotsSnap = await db
     .collection('player_active_decks')
@@ -113,7 +149,9 @@ export async function getPlayerActiveDeckMaxRarity(
   if (slotsSnap.empty) return 'Uncommon';
 
   const cardIds = slotsSnap.docs
-    .map((d) => d.data().card_id as string | undefined)
+    .map((d) => d.data())
+    .filter((data) => faction === undefined || slotFaction(data) === faction)
+    .map((data) => data.card_id as string | undefined)
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
 
   if (cardIds.length === 0) return 'Uncommon';

@@ -14,7 +14,10 @@ const sharp = require('sharp');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const SOURCE = path.join(ROOT, 'assets', 'splash-icon.png');
+// Dec 2026: the crown icon, not the tall title poster. Android 12 shows the
+// splash icon inside a small circle, which shrank the poster to a sliver. The
+// full poster now appears right after, in the app's BrandSplash overlay.
+const SOURCE = path.join(ROOT, 'assets', 'adaptive-icon-foreground.png');
 
 // Android 12 splash icon canvas = 288dp, emitted at each density multiplier.
 const DENSITIES = { mdpi: 288, hdpi: 432, xhdpi: 576, xxhdpi: 864, xxxhdpi: 1152 };
@@ -22,7 +25,7 @@ const DENSITIES = { mdpi: 288, hdpi: 432, xhdpi: 576, xxhdpi: 864, xxxhdpi: 1152
 // Fraction of the square the art fills (by its limiting dimension). The source
 // is tall, so this is effectively "% of canvas height". 0.90 = noticeably
 // larger than the prior build, with a thin margin (not edge-to-edge).
-const FILL_RATIO = 0.9;
+const FILL_RATIO = 0.66; // inside Android 12's circular icon mask
 
 function outPath(density) {
   return path.join(

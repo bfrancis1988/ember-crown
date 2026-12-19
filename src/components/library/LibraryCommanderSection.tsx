@@ -30,6 +30,7 @@ function CommanderArt({
           source={{ uri: imageUrl! }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
+          contentPosition="top"
           transition={200}
           onError={() => setError(true)}
         />

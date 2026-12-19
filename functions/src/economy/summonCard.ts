@@ -8,7 +8,7 @@ import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { BANNERS, MAX_COPIES_PER_CARD, DUPLICATE_DUST_VALUES } from '../lib/banners';
 import type { BannerId, Rarity } from '../lib/banners';
-import { recomputeSoloUnlocks } from '../lib/factionUnlockHelpers';
+import { applySoloUnlocks, prepareSoloUnlocks } from '../lib/factionUnlockHelpers';
 import { settleInTx } from '../quests/questSettlement';
 
 type SummonInput = { bannerId: BannerId };
@@ -142,10 +142,11 @@ export const summonCard = onCall<SummonInput, Promise<SummonResult>>(
         postMutationInventory.set(cardId, wouldBeQuantity);
       }
 
-      // Recompute solo unlocks BEFORE queuing any writes (the helper does
-      // tx.getAll then queues tx.update on player_profiles).
+      // Work out solo unlocks (reads only). The profile write is queued after
+      // settleInTx below, because settleInTx still has reads to do and
+      // Firestore refuses a read after any write in the same transaction.
       const profile = profileSnap.exists ? profileSnap.data()! : {};
-      const recomputeResult = await recomputeSoloUnlocks(
+      const recomputeResult = await prepareSoloUnlocks(
         tx,
         uid,
         profile,
@@ -161,6 +162,7 @@ export const summonCard = onCall<SummonInput, Promise<SummonResult>>(
         db,
       );
 
+      applySoloUnlocks(tx, uid, recomputeResult);
       tx.update(walletRef, walletUpdates);
 
       let finalQuantity = currentQuantity;

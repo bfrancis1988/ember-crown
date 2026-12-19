@@ -45,7 +45,7 @@ export type RecomputeResult = {
  * helper itself does its own reads (via tx.getAll) then queues exactly one
  * write (only when newlyUnlocked.length > 0).
  */
-export async function recomputeSoloUnlocks(
+export async function prepareSoloUnlocks(
   tx: Transaction,
   uid: string,
   currentProfile: ProfileLike,
@@ -107,11 +107,41 @@ export async function recomputeSoloUnlocks(
   }
 
   const nextSoloUnlocked = [...currentUnlocked, ...newlyUnlocked];
-  const profileRef = db.collection('player_profiles').doc(uid);
-  tx.update(profileRef, {
-    solo_unlocked_factions: nextSoloUnlocked,
+  return { newlyUnlocked, nextSoloUnlocked };
+}
+
+/**
+ * Queue the profile write for a prepareSoloUnlocks result. No-op when nothing
+ * newly unlocked. Writes only, so it can go after other helpers' reads.
+ */
+export function applySoloUnlocks(
+  tx: Transaction,
+  uid: string,
+  result: RecomputeResult,
+): void {
+  if (result.newlyUnlocked.length === 0) return;
+  const db = admin.firestore();
+  tx.update(db.collection('player_profiles').doc(uid), {
+    solo_unlocked_factions: result.nextSoloUnlocked,
     updated_at: admin.firestore.FieldValue.serverTimestamp(),
   });
+}
 
-  return { newlyUnlocked, nextSoloUnlocked };
+/**
+ * prepareSoloUnlocks + applySoloUnlocks in one call: reads, then queues at
+ * most one write. Only safe when no other read follows it in the same
+ * transaction. A caller that still has reads to do (summonCard runs quest
+ * settlement after it) must call prepare and apply separately: Firestore
+ * rejects any read queued after a write, and that rejection reached the
+ * player as "Summon failed INTERNAL" whenever a pull unlocked a faction.
+ */
+export async function recomputeSoloUnlocks(
+  tx: Transaction,
+  uid: string,
+  currentProfile: ProfileLike,
+  inventoryAfterMutation: Map<string, number>,
+): Promise<RecomputeResult> {
+  const result = await prepareSoloUnlocks(tx, uid, currentProfile, inventoryAfterMutation);
+  applySoloUnlocks(tx, uid, result);
+  return result;
 }

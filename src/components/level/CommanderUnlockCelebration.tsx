@@ -68,6 +68,7 @@ export function CommanderUnlockCelebration({ commanderIds, onContinue }: Props) 
                     source={{ uri: c.image_url }}
                     style={StyleSheet.absoluteFill}
                     contentFit="cover"
+                    contentPosition="top"
                   />
                 ) : null}
               </View>

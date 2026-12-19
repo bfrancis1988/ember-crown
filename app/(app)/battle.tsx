@@ -250,7 +250,7 @@ function soloUnavailableCopy(
     case 'no_commander':
       return 'Choose a commander first.';
     case 'wrong_deck_size':
-      return `Deck must be 15 cards (currently ${r.current}).`;
+      return `Your active deck has ${r.current} of 15 cards. Finish it in the Guild Hall.`;
   }
 }
 

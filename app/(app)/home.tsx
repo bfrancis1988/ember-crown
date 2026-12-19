@@ -291,6 +291,7 @@ function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
                 source={{ uri: commander.image_url }}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
+                contentPosition="top"
                 cachePolicy="memory-disk"
               />
             ) : (
