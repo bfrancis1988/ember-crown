@@ -7,6 +7,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Alert,
   Pressable,
   StyleSheet,
@@ -14,12 +15,15 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Image as ExpoImage } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { usePlayerProfile } from '../../src/hooks/usePlayerProfile';
 import { useSoloPlayableFactions } from '../../src/hooks/useSoloPlayableFactions';
 import { usePlayerActiveDeck } from '../../src/hooks/usePlayerActiveDeck';
 import { usePlayerSavedDecks } from '../../src/hooks/usePlayerSavedDecks';
+import { useCommanderEntry } from '../../src/hooks/useCommanderEntry';
+import { EC, FONT } from '../../src/theme/ember';
 import {
   useFactionInventory,
   type InventoryCardView,
@@ -91,6 +95,9 @@ export default function GuildHallScreen() {
   // becomes an update rather than a fresh create.
   const [editingDeck, setEditingDeck] = useState<SavedDeck | null>(null);
   const [viewedCommander, setViewedCommander] = useState<CommanderEntry | null>(null);
+  const [commanderSheet, setCommanderSheet] = useState(false);
+  const [deckSheet, setDeckSheet] = useState(false);
+  const activeCommander = useCommanderEntry(profile?.selected_commander);
 
   const factionMeta = factionId ? FACTIONS.find((f) => f.id === factionId) : undefined;
   const accent = factionMeta?.color ?? '#d4a04a';
@@ -259,6 +266,10 @@ export default function GuildHallScreen() {
   }, [savedDecks, factionId]);
 
   // Pre-fill the modal when "Update Deck" is tapped on a filled slot.
+  const activeSavedDeck = savedDecks.find(
+    (d) => d.deck_id === profile?.active_saved_deck_id && d.faction === factionId,
+  );
+
   const initialSlot: SavedDeckSlotNumber | undefined = editingDeck
     ? editingDeck.slot_number
     : (requestedSlot ?? undefined);
@@ -273,6 +284,16 @@ export default function GuildHallScreen() {
       );
       return;
     }
+    // Dec 2026: Save updates the deck you're on (if it's a saved deck of this
+    // faction), so building and saving edit one deck instead of two.
+    setEditingDeck(activeSavedDeck ?? null);
+    setRequestedSlot(null);
+    setSaveModalVisible(true);
+  };
+
+  // "Save as new" from the decks sheet: pick a slot instead of overwriting.
+  const handleOpenSaveAsNew = () => {
+    if (!factionId || factionSlots.length !== DECK_SIZE) return;
     setEditingDeck(null);
     setRequestedSlot(null);
     setSaveModalVisible(true);
@@ -399,44 +420,22 @@ export default function GuildHallScreen() {
 
   const isLoading = deckLoading || invLoading;
 
+  // Dec 2026 screen redesign (design canvas, "Guild Hall"): the collection
+  // gets most of the screen. Commander and saved decks become a slim strip and
+  // a dropdown that open sheets; the top bar loses its unlabeled icon buttons
+  // and the back arrow (this is a bottom-nav tab).
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.topBar}>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <Text style={styles.backText}>←</Text>
-        </Pressable>
         <Text style={styles.title}>Guild Hall</Text>
-        {/* TODO: Phase 7 polish may move this to a tab bar or main nav. */}
         <View style={styles.topBarRight}>
-          {actionLoading && (
-            <ActivityIndicator color="#888" size="small" style={{ marginRight: 8 }} />
-          )}
-          <Pressable
-            onPress={() => router.push('/forge')}
-            style={[styles.navPill, { borderColor: accent }]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Text style={[styles.navPillText, { color: accent }]}>✨</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/library?mode=craft')}
-            style={[styles.navPill, { borderColor: accent }]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Text style={[styles.navPillText, { color: accent }]}>⚒</Text>
-          </Pressable>
+          {actionLoading && <ActivityIndicator color={EC.goldDeep} size="small" />}
           <Pressable
             onPress={() => router.push('/library')}
-            style={[styles.libraryButton, { borderColor: accent }]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="link"
           >
-            <Text style={[styles.libraryButtonText, { color: accent }]}>
-              📖 Library
-            </Text>
+            <Text style={styles.libraryLink}>Card Library</Text>
           </Pressable>
         </View>
       </View>
@@ -453,40 +452,98 @@ export default function GuildHallScreen() {
         </View>
       ) : (
         <>
-          <CommanderPicker
-            factionId={factionId}
-            selectedCommanderId={profile?.selected_commander ?? null}
-            onSelectCommander={handleSelectCommander}
-            onViewCommander={setViewedCommander}
-            unlockedCommanders={profile?.unlocked_commanders ?? []}
-          />
+          {/* Commander strip */}
+          <View style={styles.commanderStrip}>
+            <Pressable
+              onPress={() => activeCommander && setViewedCommander(activeCommander)}
+              style={[styles.commanderThumb, { borderColor: accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="View commander details"
+            >
+              {activeCommander?.image_url ? (
+                <ExpoImage
+                  source={{ uri: activeCommander.image_url }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  contentPosition="top"
+                  cachePolicy="memory-disk"
+                />
+              ) : null}
+            </Pressable>
+            <View style={styles.commanderText}>
+              <Text style={styles.commanderName} numberOfLines={1}>
+                {activeCommander?.name ?? 'Choose a commander'}
+              </Text>
+              <Text style={styles.commanderMeta} numberOfLines={1}>
+                {activeCommander
+                  ? `${activeCommander.lane} · ${activeCommander.passive?.description ?? ''}`
+                  : 'Your commander leads this faction'}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => setCommanderSheet(true)}
+              style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.smallButtonText}>Change</Text>
+            </Pressable>
+          </View>
 
-          <CommanderDetailModal
-            commander={viewedCommander}
-            factionColor={accent}
-            onClose={() => setViewedCommander(null)}
-          />
-
-          <SavedDecksList
-            factionId={factionId}
-            factionColor={accent}
-            decks={savedDecks}
-            activeDeckId={profile?.active_saved_deck_id ?? null}
-            onUseDeck={handleUseDeck}
-            onDeleteDeck={handleDeleteDeck}
-            onSelectEmptySlot={handleSelectEmptySlot}
-            canSave={factionSlots.length === DECK_SIZE}
-            onSave={handleOpenSave}
-          />
-
-          <DeckStrip
-            deckSlots={factionSlots}
-            cardLibraryMap={cardLibraryMap}
-            factionColorMap={factionColorMap}
-            onRemoveSlot={handleRemoveSlot}
-            powerScore={draftPowerScore}
-            accentColor={accent}
-          />
+          {/* Deck header: saved-deck dropdown, count, save */}
+          <View style={styles.deckPanel}>
+            <View style={styles.deckHeadRow}>
+              <Pressable
+                onPress={() => setDeckSheet(true)}
+                style={({ pressed }) => [styles.deckPicker, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Choose a saved deck"
+              >
+                <Text style={styles.deckPickerText} numberOfLines={1}>
+                  {activeSavedDeck?.name ?? 'Unsaved deck'}
+                </Text>
+                <Text style={styles.deckPickerCaret}>▾</Text>
+              </Pressable>
+              <Text style={styles.deckCount}>
+                {factionSlots.length} / {DECK_SIZE}
+              </Text>
+              <Pressable
+                onPress={handleOpenSave}
+                disabled={factionSlots.length !== DECK_SIZE}
+                style={({ pressed }) => [
+                  styles.saveButton,
+                  factionSlots.length !== DECK_SIZE && styles.saveButtonOff,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: factionSlots.length !== DECK_SIZE }}
+              >
+                <Text
+                  style={[
+                    styles.saveButtonText,
+                    factionSlots.length !== DECK_SIZE && styles.saveButtonTextOff,
+                  ]}
+                >
+                  Save
+                </Text>
+              </Pressable>
+            </View>
+            <View style={styles.deckBar}>
+              <View
+                style={[
+                  styles.deckBarFill,
+                  { width: `${Math.min(100, (factionSlots.length / DECK_SIZE) * 100)}%` },
+                ]}
+              />
+            </View>
+            <DeckStrip
+              deckSlots={factionSlots}
+              cardLibraryMap={cardLibraryMap}
+              factionColorMap={factionColorMap}
+              onRemoveSlot={handleRemoveSlot}
+              powerScore={draftPowerScore}
+              accentColor={accent}
+            />
+          </View>
 
           <InventoryFilters
             selectedFilter={filter}
@@ -503,6 +560,77 @@ export default function GuildHallScreen() {
               deckIsFull={deckSize >= DECK_SIZE}
             />
           </View>
+
+          {/* Commander sheet */}
+          <Modal
+            visible={commanderSheet}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setCommanderSheet(false)}
+          >
+            <Pressable style={styles.sheetBackdrop} onPress={() => setCommanderSheet(false)} />
+            <View style={styles.sheet}>
+              <Text style={styles.sheetTitle}>Choose your commander</Text>
+              <CommanderPicker
+                factionId={factionId}
+                selectedCommanderId={profile?.selected_commander ?? null}
+                onSelectCommander={async (id) => {
+                  await handleSelectCommander(id);
+                  setCommanderSheet(false);
+                }}
+                onViewCommander={setViewedCommander}
+                unlockedCommanders={profile?.unlocked_commanders ?? []}
+              />
+              <Pressable style={styles.sheetClose} onPress={() => setCommanderSheet(false)} accessibilityRole="button">
+                <Text style={styles.sheetCloseText}>Done</Text>
+              </Pressable>
+            </View>
+          </Modal>
+
+          {/* Saved decks sheet */}
+          <Modal
+            visible={deckSheet}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setDeckSheet(false)}
+          >
+            <Pressable style={styles.sheetBackdrop} onPress={() => setDeckSheet(false)} />
+            <View style={styles.sheet}>
+              <Text style={styles.sheetTitle}>Your decks</Text>
+              <Text style={styles.sheetHint}>
+                Pick a deck to play it. Save in the Guild Hall updates the deck you're on.
+              </Text>
+              <SavedDecksList
+                factionId={factionId}
+                factionColor={accent}
+                decks={savedDecks}
+                activeDeckId={profile?.active_saved_deck_id ?? null}
+                onUseDeck={async (d) => {
+                  await handleUseDeck(d);
+                  setDeckSheet(false);
+                }}
+                onDeleteDeck={handleDeleteDeck}
+                onSelectEmptySlot={(slot) => {
+                  setDeckSheet(false);
+                  handleSelectEmptySlot(slot);
+                }}
+                canSave={factionSlots.length === DECK_SIZE}
+                onSave={() => {
+                  setDeckSheet(false);
+                  handleOpenSaveAsNew();
+                }}
+              />
+              <Pressable style={styles.sheetClose} onPress={() => setDeckSheet(false)} accessibilityRole="button">
+                <Text style={styles.sheetCloseText}>Done</Text>
+              </Pressable>
+            </View>
+          </Modal>
+
+          <CommanderDetailModal
+            commander={viewedCommander}
+            factionColor={accent}
+            onClose={() => setViewedCommander(null)}
+          />
 
           <SaveDeckModal
             visible={saveModalVisible}
@@ -535,51 +663,132 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#222',
-  },
-  backButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  backText: {
-    color: '#ddd',
-    fontSize: 22,
-    fontWeight: '500',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
   title: {
     flex: 1,
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
+    color: EC.ink,
+    fontFamily: FONT.displayHeavy,
+    fontSize: 21,
+    letterSpacing: 1,
   },
   topBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+  },
+  libraryLink: { color: EC.gold, fontSize: 13, fontWeight: '600' },
+  pressed: { opacity: 0.75 },
+  commanderStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 12,
+    marginTop: 6,
+    paddingHorizontal: 10,
+    height: 58,
+    borderRadius: 10,
+    backgroundColor: EC.panel,
+    borderWidth: 1,
+    borderColor: EC.panelLine,
+  },
+  commanderThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    backgroundColor: '#2a2112',
+  },
+  commanderText: { flex: 1, minWidth: 0, gap: 2 },
+  commanderName: { color: EC.ink, fontFamily: FONT.display, fontSize: 14 },
+  commanderMeta: { color: EC.goldDeep, fontSize: 11 },
+  smallButton: {
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: EC.goldTrim,
+    backgroundColor: '#16110a',
+  },
+  smallButtonText: { color: EC.goldSoft, fontSize: 12, fontWeight: '600' },
+  deckPanel: {
+    marginHorizontal: 12,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 4,
+    borderRadius: 10,
+    backgroundColor: EC.panel,
+    borderWidth: 1,
+    borderColor: EC.panelLine,
     gap: 6,
   },
-  libraryButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
+  deckHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  deckPicker: {
+    flexShrink: 1,
+    height: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
     borderWidth: 1,
+    borderColor: EC.goldRim,
+    backgroundColor: '#16110a',
   },
-  navPill: {
-    width: 32,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
+  deckPickerText: { color: EC.ink, fontFamily: FONT.display, fontSize: 12.5, flexShrink: 1 },
+  deckPickerCaret: { color: EC.goldDeep, fontSize: 12 },
+  deckCount: {
+    marginLeft: 'auto',
+    color: EC.gold,
+    fontFamily: FONT.displayHeavy,
+    fontSize: 15,
+  },
+  saveButton: {
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    justifyContent: 'center',
+    backgroundColor: EC.gold,
+  },
+  saveButtonOff: { backgroundColor: '#1a1720', borderWidth: 1, borderColor: EC.panelLine },
+  saveButtonText: { color: '#1a1206', fontWeight: '700', fontSize: 12.5 },
+  saveButtonTextOff: { color: '#6a6458' },
+  deckBar: { height: 5, borderRadius: 3, backgroundColor: EC.bar, overflow: 'hidden' },
+  deckBarFill: { height: '100%', backgroundColor: EC.gold },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheet: {
+    backgroundColor: EC.panelSolid,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderTopWidth: 1,
+    borderColor: EC.goldRim,
+    paddingTop: 16,
+    paddingBottom: 28,
+    gap: 8,
+  },
+  sheetTitle: {
+    color: EC.ink,
+    fontFamily: FONT.displayHeavy,
+    fontSize: 18,
+    paddingHorizontal: 16,
+  },
+  sheetHint: { color: EC.inkMuted, fontSize: 12.5, paddingHorizontal: 16 },
+  sheetClose: {
+    marginHorizontal: 16,
+    marginTop: 6,
+    height: 44,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: EC.panelLine,
   },
-  navPillText: { fontSize: 14, fontWeight: '700' },
-  libraryButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  sheetCloseText: { color: EC.inkSoft, fontWeight: '600', fontSize: 14 },
   gridWrap: {
     flex: 1,
   },
