@@ -47,7 +47,7 @@ type Stage = 'idle' | 'forming' | 'cracking' | 'result';
 
 export function SummonTab() {
   const { user } = useAuth();
-  const { canSummon } = useWalletAndCanSummon();
+  const { canSummon, wallet } = useWalletAndCanSummon();
 
   const [stage, setStage] = useState<Stage>('idle');
   const [isPulling, setIsPulling] = useState<BannerId | null>(null);
@@ -114,6 +114,9 @@ export function SummonTab() {
               canAfford={canSummon[banner.id]}
               onPress={() => handlePull(banner.id)}
               isPulling={isPulling === banner.id}
+              affordCount={
+                wallet ? Math.floor((wallet[banner.currency] ?? 0) / banner.cost) : undefined
+              }
             />
           </View>
         ))}

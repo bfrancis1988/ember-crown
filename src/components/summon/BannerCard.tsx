@@ -1,102 +1,165 @@
 // src/components/summon/BannerCard.tsx
-// Tappable card-shaped tile for one banner. 1.3.2: dark-fantasy treatment via
-// the shared <AccentPanel> (SVG gradient fill + double border + accent glow).
-// Accent is keyed off RARITY using the existing RARITY_CRYSTAL_COLORS so the
-// three banners read as ascending tiers — Common (silver) → Rare (blue) →
-// Premium (legendary gold, the richest end of the palette).
+// One summon banner. Dec 2026 screen redesign (design canvas, "Forge"):
+// a rarity crystal, the description, the drop rates as a bar plus
+// percentages, how many pulls you can afford, and a Summon button.
+// Drop rates come straight from BANNERS weights (src/lib/banners.ts), which
+// mirror the server's functions/src/lib/banners.ts.
 
 import React from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import type { Banner, BannerId, CurrencyType, Rarity } from '../../lib/banners';
 import { RARITY_CRYSTAL_COLORS } from './rarityColors';
-import { AccentPanel } from '../common/AccentPanel';
+import { GameIcon } from '../common/GameIcon';
+import { EC, FONT } from '../../theme/ember';
 
 type Props = {
   banner: Banner;
   canAfford: boolean;
   onPress: () => void;
   isPulling: boolean;
+  /** How many pulls the wallet covers; omitted = don't show. */
+  affordCount?: number;
 };
 
-const CURRENCY_GLYPH: Record<CurrencyType, string> = {
-  coins: '🪙',
-  shards: '💎',
-  keys: '🗝️',
-  dust: '✨',
+const CURRENCY_ICON: Record<CurrencyType, 'coin' | 'shard' | 'key' | 'dust'> = {
+  coins: 'coin',
+  shards: 'shard',
+  keys: 'key',
+  dust: 'dust',
+};
+const CURRENCY_NAME: Record<CurrencyType, [string, string]> = {
+  coins: ['Coin', 'Coins'],
+  shards: ['Shard', 'Shards'],
+  keys: ['Key', 'Keys'],
+  dust: ['Dust', 'Dust'],
 };
 
-// Each banner accents by the rarity tier it evokes. Premium uses Epic purple:
-// gold is already heavy across the app (currency, Vanguard, Solo), so purple
-// makes Premium read as the distinctly "special" tier rather than blending in.
-const BANNER_ACCENT_RARITY: Record<BannerId, Rarity> = {
+const BANNER_CRYSTAL: Record<BannerId, Rarity> = {
   common: 'Common',
   rare: 'Rare',
-  premium: 'Epic',
+  premium: 'Legendary',
 };
 
-const CARD_RADIUS = 16;
+const RARITY_ORDER: Rarity[] = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 
-export function BannerCard({ banner, canAfford, onPress, isPulling }: Props) {
-  const accent = RARITY_CRYSTAL_COLORS[BANNER_ACCENT_RARITY[banner.id]];
+export function oddsOf(banner: Banner): { rarity: Rarity; pct: number }[] {
+  const total = RARITY_ORDER.reduce((sum, r) => sum + (banner.weights[r] ?? 0), 0) || 1;
+  return RARITY_ORDER.filter((r) => (banner.weights[r] ?? 0) > 0).map((r) => ({
+    rarity: r,
+    pct: Math.round(((banner.weights[r] ?? 0) / total) * 1000) / 10,
+  }));
+}
+
+export function BannerCard({ banner, canAfford, onPress, isPulling, affordCount }: Props) {
+  const crystal = RARITY_CRYSTAL_COLORS[BANNER_CRYSTAL[banner.id]];
   const disabled = !canAfford || isPulling;
+  const odds = oddsOf(banner);
+  const [one, many] = CURRENCY_NAME[banner.currency];
+  const costLabel = `${banner.cost.toLocaleString()} ${banner.cost === 1 ? one : many}`;
 
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.pressable,
-        disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
-      ]}
-      onPress={onPress}
-      disabled={disabled}
-    >
-      <AccentPanel accent={accent} radius={CARD_RADIUS} style={styles.panel} contentStyle={styles.content}>
-        <Text style={[styles.name, { color: accent }]}>{banner.name}</Text>
+    <View style={[styles.card, canAfford ? styles.cardReady : styles.cardDim]}>
+      <View style={styles.crystalWell}>
+        <Svg width={52} height={76} viewBox="0 0 56 80">
+          <Path d="M28 2l22 26-22 50L6 28z" fill={crystal} opacity={0.92} />
+          <Path d="M28 2l-9 26 9 50 9-50zM6 28h44" fill="none" stroke="#0b0a10" strokeWidth={1.5} opacity={0.5} />
+          <Path d="M28 2l9 26H19z" fill="#ffffff" opacity={0.25} />
+        </Svg>
+      </View>
+
+      <View style={styles.body}>
+        <View style={styles.titleRow}>
+          <Text style={styles.name}>{banner.name}</Text>
+          {affordCount !== undefined && (
+            <Text style={[styles.afford, affordCount > 0 ? styles.affordYes : styles.affordNo]}>
+              {affordCount > 0 ? `You can afford ${affordCount}` : `Need ${costLabel}`}
+            </Text>
+          )}
+        </View>
         <Text style={styles.description}>{banner.description}</Text>
 
-        <View style={styles.costBlock}>
-          <Text style={[styles.costText, !canAfford && styles.costTextInsufficient]}>
-            {banner.cost} {CURRENCY_GLYPH[banner.currency]} per pull
-          </Text>
+        <View
+          style={styles.oddsBar}
+          accessibilityLabel={`Drop rates: ${odds.map((o) => `${o.rarity} ${o.pct}%`).join(', ')}`}
+        >
+          {odds.map((o) => (
+            <View key={o.rarity} style={{ flex: o.pct, backgroundColor: RARITY_CRYSTAL_COLORS[o.rarity] }} />
+          ))}
         </View>
-      </AccentPanel>
+        <Text style={styles.oddsText}>{odds.map((o) => `${o.rarity} ${o.pct}%`).join(' · ')}</Text>
 
-      {isPulling && (
-        <View style={styles.pullingOverlay}>
-          <ActivityIndicator color="#fff" size="large" />
-        </View>
-      )}
-    </Pressable>
+        <Pressable
+          onPress={onPress}
+          disabled={disabled}
+          style={({ pressed }) => [
+            styles.button,
+            canAfford ? styles.buttonReady : styles.buttonOff,
+            pressed && !disabled && styles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`Summon for ${costLabel}`}
+          accessibilityState={{ disabled }}
+        >
+          {isPulling ? (
+            <ActivityIndicator color="#1a1206" />
+          ) : (
+            <>
+              <Text style={[styles.buttonText, !canAfford && styles.buttonTextOff]}>Summon ·</Text>
+              <GameIcon name={CURRENCY_ICON[banner.currency]} size={15} />
+              <Text style={[styles.buttonText, !canAfford && styles.buttonTextOff]}>
+                {banner.cost.toLocaleString()}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pressable: { width: '100%' },
-  panel: { width: '100%' },
-  content: {
-    minHeight: 150,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    justifyContent: 'space-between',
+  card: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(14,12,18,0.88)',
+    borderWidth: 1,
   },
-  disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.9 },
-  name: { fontSize: 22, fontWeight: '800', letterSpacing: 0.5 },
-  description: { color: '#cfcfcf', fontSize: 13, lineHeight: 18 },
-  costBlock: { alignSelf: 'flex-start' },
-  costText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  costTextInsufficient: { color: '#e87878' },
-  pullingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: CARD_RADIUS,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
+  cardReady: { borderColor: EC.goldRim },
+  cardDim: { borderColor: EC.panelLine },
+  crystalWell: {
+    width: 80,
+    borderRadius: 10,
+    backgroundColor: '#0f0d12',
+    borderWidth: 1,
+    borderColor: '#2a2430',
     alignItems: 'center',
+    justifyContent: 'center',
   },
+  body: { flex: 1, minWidth: 0, gap: 6 },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
+  name: { color: EC.ink, fontFamily: FONT.displayHeavy, fontSize: 15, flexShrink: 1 },
+  afford: { fontSize: 11, fontWeight: '600' },
+  affordYes: { color: '#bfeac6' },
+  affordNo: { color: '#e8a090' },
+  description: { color: EC.inkMuted, fontSize: 12, lineHeight: 17 },
+  oddsBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 1 },
+  oddsText: { color: '#a39e94', fontSize: 10.5 },
+  button: {
+    marginTop: 4,
+    height: 42,
+    borderRadius: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+  },
+  buttonReady: { backgroundColor: EC.gold, borderColor: '#fff0c4' },
+  buttonOff: { backgroundColor: '#1a1720', borderColor: EC.panelLine },
+  buttonText: { color: '#1a1206', fontFamily: FONT.displayHeavy, fontSize: 13, letterSpacing: 0.6 },
+  buttonTextOff: { color: '#6a6458' },
+  pressed: { opacity: 0.85 },
 });
