@@ -33,6 +33,10 @@ type Props = {
   onClose: () => void;
   onPullAgain: () => void;
   canPullAgain: boolean;
+  /** Skip the wrapped stage: the crystal animation has just played. */
+  instantReveal?: boolean;
+  /** Render without its own Modal, inside a host Modal (SummonTab). */
+  embedded?: boolean;
 };
 
 const RARITY_GLOW: Record<Rarity, string> = {
@@ -58,6 +62,8 @@ export function SummonResultModal({
   onClose,
   onPullAgain,
   canPullAgain,
+  instantReveal = false,
+  embedded = false,
 }: Props) {
   const visible = result !== null;
   const [revealed, setRevealed] = useState(false);
@@ -85,7 +91,7 @@ export function SummonResultModal({
 
     const timer = setTimeout(() => {
       triggerReveal();
-    }, 800);
+    }, instantReveal ? 60 : 800);
 
     return () => clearTimeout(timer);
   }, [visible]);
@@ -135,13 +141,7 @@ export function SummonResultModal({
   const imageUrl = cardLibraryEntry?.image_url ?? '';
   const hasImage = imageUrl.length > 0;
 
-  return (
-    <Modal
-      visible={visible}
-      onRequestClose={onClose}
-      animationType="none"
-      transparent
-    >
+  const content = (
       <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
         <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
           <Pressable style={styles.touchArea} onPress={triggerReveal}>
@@ -249,6 +249,15 @@ export function SummonResultModal({
           </View>
         </SafeAreaView>
       </Animated.View>
+  );
+
+  // Embedded: the host (SummonTab) owns the Modal, so the crystal sequence
+  // and the reveal share one native modal instead of swapping two.
+  if (embedded) return content;
+
+  return (
+    <Modal visible={visible} onRequestClose={onClose} animationType="none" transparent>
+      {content}
     </Modal>
   );
 }

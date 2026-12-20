@@ -1,7 +1,7 @@
 // src/components/forge/SummonTab.tsx
 // Phase 9 Session 2: extracted summon body. Renders the 3 banner cards and
-// drives the summonCard Cloud Function. Used by both the standalone /summon
-// route (kept live for backwards compat) and the new /forge Summon tab.
+// drives the summonCard Cloud Function. Used by the Forge's Summon tab
+// (the old standalone /summon route now redirects to the Forge).
 //
 // The host screen owns the top-bar + wallet-strip chrome. This component is
 // just the scrolling banner list + result modal.
@@ -32,13 +32,24 @@ import type { CardLibraryEntry } from '../../types/card';
 import { SummonCrystalAnimation } from '../summon/SummonCrystalAnimation';
 import { RARITY_CRYSTAL_COLORS } from '../summon/rarityColors';
 import { resetAllSummonSkipState } from '../summon/summonSkipStorage';
+import { SummonPending } from '../summon/SummonPending';
+import { summonErrorCopy } from '../../lib/summonErrors';
 
 type SummonInput = { bannerId: BannerId };
+
+// Dec 2026 screen review: the full summon sequence now plays on every pull.
+//   tap → 'forming'   neutral crystal while the server picks the card
+//       → 'cracking'  SummonCrystalAnimation in the rarity's colour
+//       → result      SummonResultModal reveals the card straight away
+// The crystal animation used to be reachable only from the dev test strip;
+// real pulls went straight to a plain fade-in card.
+type Stage = 'idle' | 'forming' | 'cracking' | 'result';
 
 export function SummonTab() {
   const { user } = useAuth();
   const { canSummon } = useWalletAndCanSummon();
 
+  const [stage, setStage] = useState<Stage>('idle');
   const [isPulling, setIsPulling] = useState<BannerId | null>(null);
   const [lastResult, setLastResult] = useState<SummonResult | null>(null);
   const [lastResultCard, setLastResultCard] = useState<CardLibraryEntry | null>(null);
@@ -46,8 +57,12 @@ export function SummonTab() {
 
   async function handlePull(bannerId: BannerId) {
     if (isPulling) return;
+    const banner = BANNERS.find((b) => b.id === bannerId);
     setIsPulling(bannerId);
     setLastBannerId(bannerId);
+    setLastResult(null);
+    setLastResultCard(null);
+    setStage('forming');
     try {
       const fn = httpsCallable<SummonInput, SummonResult>(functions, 'summonCard');
       const result = (await fn({ bannerId })).data;
@@ -60,18 +75,26 @@ export function SummonTab() {
       }
       setLastResult(result);
       setLastResultCard(cardData);
+      setStage('cracking');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unknown error';
-      Alert.alert('Summon failed', msg);
+      setStage('idle');
+      const copy = summonErrorCopy(err, banner?.currency ?? 'coins');
+      // Let the summon modal finish closing first: an alert raised while a
+      // modal is dismissing can be dropped on iOS.
+      setTimeout(() => Alert.alert(copy.title, copy.message), 350);
     } finally {
       setIsPulling(null);
     }
   }
 
-  const handlePullAgain = () => {
-    if (!lastBannerId) return;
+  function closeResult() {
+    setStage('idle');
     setLastResult(null);
     setLastResultCard(null);
+  }
+
+  const handlePullAgain = () => {
+    if (!lastBannerId) return;
     handlePull(lastBannerId);
   };
 
@@ -96,16 +119,39 @@ export function SummonTab() {
         ))}
       </ScrollView>
 
-      <SummonResultModal
-        result={lastResult}
-        cardLibraryEntry={lastResultCard}
-        onClose={() => {
-          setLastResult(null);
-          setLastResultCard(null);
+      {/* One modal for the whole sequence: pending crystal → rarity crystal
+          → card reveal. Swapping between two native modals is unreliable on
+          iOS, so the reveal renders embedded here. */}
+      <Modal
+        visible={stage !== 'idle'}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (stage === 'result') closeResult();
         }}
-        onPullAgain={handlePullAgain}
-        canPullAgain={canPullAgain && !isPulling}
-      />
+      >
+        {stage === 'result' ? (
+          <SummonResultModal
+            result={lastResult}
+            cardLibraryEntry={lastResultCard}
+            instantReveal
+            embedded
+            onClose={closeResult}
+            onPullAgain={handlePullAgain}
+            canPullAgain={canPullAgain && !isPulling}
+          />
+        ) : (
+          <View style={styles.summonBackdrop}>
+            {stage === 'forming' && <SummonPending />}
+            {stage === 'cracking' && lastResult && (
+              <SummonCrystalAnimation
+                rarity={lastResult.rarity}
+                onComplete={() => setStage('result')}
+              />
+            )}
+          </View>
+        )}
+      </Modal>
     </>
   );
 }
@@ -183,6 +229,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   bannerWrap: { marginBottom: 14 },
+  summonBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)' },
 });
 
 const devStyles = StyleSheet.create({

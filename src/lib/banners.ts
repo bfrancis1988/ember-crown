@@ -21,7 +21,7 @@ export const BANNERS: Banner[] = [
     cost: 300,
     currency: 'coins',
     weights: { Common: 78, Uncommon: 18, Rare: 4, Epic: 0, Legendary: 0 },
-    description: 'A modest summon. Mostly common cards.',
+    description: 'Mostly commons, with a chance at a Rare.',
   },
   {
     id: 'rare',
@@ -29,7 +29,7 @@ export const BANNERS: Banner[] = [
     cost: 4,
     currency: 'shards',
     weights: { Common: 0, Uncommon: 60, Rare: 30, Epic: 9, Legendary: 1 },
-    description: 'A focused summon. Higher-tier cards.',
+    description: 'Uncommon or better. Epics, and a rare Legendary.',
   },
   {
     id: 'premium',
@@ -37,7 +37,7 @@ export const BANNERS: Banner[] = [
     cost: 1,
     currency: 'keys',
     weights: { Common: 0, Uncommon: 0, Rare: 25, Epic: 55, Legendary: 20 },
-    description: 'The finest summon. Epic and Legendary common.',
+    description: 'Rare or better. One in five is Legendary.',
   },
 ];
 

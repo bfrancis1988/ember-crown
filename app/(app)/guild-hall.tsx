@@ -416,7 +416,7 @@ export default function GuildHallScreen() {
             <ActivityIndicator color="#888" size="small" style={{ marginRight: 8 }} />
           )}
           <Pressable
-            onPress={() => router.push('/summon')}
+            onPress={() => router.push('/forge')}
             style={[styles.navPill, { borderColor: accent }]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
