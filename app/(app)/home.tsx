@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../src/lib/firebase';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -181,6 +182,9 @@ type LandingViewProps = {
 // Logout moved to Settings (Dec 2026); the sign-out props stay for callers.
 function LandingView({ username }: LandingViewProps) {
   const router = useRouter();
+  // Keep the header below the phone's status bar (the player name was
+  // drawing under the clock on Android).
+  const insets = useSafeAreaInsets();
   const { isAnonymous } = useAuth();
   const { showSaveModal } = useSaveProgressModal();
   const { profile } = usePlayerProfile();
@@ -235,7 +239,7 @@ function LandingView({ username }: LandingViewProps) {
   return (
     <View style={styles.landingRoot}>
       <ScrollView
-        contentContainerStyle={styles.homeScroll}
+        contentContainerStyle={[styles.homeScroll, { paddingTop: insets.top + 8 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.playerRow}>
