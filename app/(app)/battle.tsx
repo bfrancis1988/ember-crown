@@ -33,12 +33,14 @@ import { useTierUp } from '../../src/hooks/useTierUp';
 import { RankProgressBar } from '../../src/components/level/RankProgressBar';
 import { TierUpCelebration } from '../../src/components/level/TierUpCelebration';
 import { AccentPanel } from '../../src/components/common/AccentPanel';
+import { useEventProgress } from '../../src/hooks/useEventProgress';
 import type { InitializeNewMatchResult } from '../../src/types/matchActions';
 
 const TOTAL_STAGES = 54;
 
 export default function BattleHubScreen() {
   const router = useRouter();
+  const { progress: eventProgress, eventsOn } = useEventProgress();
   const { user, isAnonymous } = useAuth();
   const { showSaveModal } = useSaveProgressModal();
   const { readiness, profile } = useCanStartMatch();
@@ -107,6 +109,24 @@ export default function BattleHubScreen() {
       >
         {!isAnonymous && (
           <RankProgressBar points={stats?.battle_rank_points ?? 0} />
+        )}
+
+        {/* Dec 2026: events get the top spot on the Battle screen while
+            they're running (hidden when the event switch is off). */}
+        {eventsOn && eventProgress && (
+          <HeroCard
+            accent="#e0563a"
+            title={eventProgress.special_event?.name ?? 'Events'}
+            subtitle={[
+              eventProgress.daily ? `Today: ${eventProgress.daily.name}` : null,
+              eventProgress.weekly ? `This week: ${eventProgress.weekly.name}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            cta="Open Events"
+            ctaTone="primary"
+            onPress={() => router.push('/events')}
+          />
         )}
 
         {showTutorial && (
