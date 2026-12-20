@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
+import { useFonts, Cinzel_700Bold, Cinzel_800ExtraBold } from '@expo-google-fonts/cinzel';
 import {
   SafeAreaProvider,
   initialWindowMetrics,
@@ -27,6 +28,10 @@ function RootLayoutNav() {
   const { profile, isLoading: profileLoading } = usePlayerProfile();
   const splashHidden = useRef(false);
   const [appReady, setAppReady] = useState(false);
+  // Dec 2026 redesign: Cinzel for display text. Bundled with the app; the
+  // splash waits for it (the failsafe still fires if it never loads).
+  const [fontsLoaded, fontError] = useFonts({ Cinzel_700Bold, Cinzel_800ExtraBold });
+  const fontsDone = fontsLoaded || fontError != null;
 
   const hideSplash = useCallback(() => {
     if (splashHidden.current) return;
@@ -58,10 +63,10 @@ function RootLayoutNav() {
   }, [hideSplash]);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || !fontsDone) return;
     if (user && (profileLoading || !profile)) return;
     hideSplash();
-  }, [authLoading, user, profileLoading, profile, hideSplash]);
+  }, [authLoading, fontsDone, user, profileLoading, profile, hideSplash]);
 
   // One BrandSplash instance for the whole start-up, so it doesn't remount
   // (and restart its timer) when auth finishes loading.

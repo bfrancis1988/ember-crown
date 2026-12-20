@@ -37,6 +37,9 @@ import { useLevelUp } from '../../src/hooks/useLevelUp';
 import { useLevelRewards } from '../../src/hooks/useLevelRewards';
 import { LevelProgressBar } from '../../src/components/level/LevelProgressBar';
 import { LevelUpCelebration } from '../../src/components/level/LevelUpCelebration';
+import { CurrencyBar } from '../../src/components/common/CurrencyBar';
+import { GameIcon, type GameIconName } from '../../src/components/common/GameIcon';
+import { EC, FONT } from '../../src/theme/ember';
 
 export default function HomeScreen() {
   const { user, signOut } = useAuth();
@@ -175,7 +178,8 @@ type LandingViewProps = {
   isSigningOut: boolean;
 };
 
-function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
+// Logout moved to Settings (Dec 2026); the sign-out props stay for callers.
+function LandingView({ username }: LandingViewProps) {
   const router = useRouter();
   const { isAnonymous } = useAuth();
   const { showSaveModal } = useSaveProgressModal();
@@ -216,163 +220,143 @@ function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
     : undefined;
   const accent = factionMeta?.color ?? '#d4a04a';
 
-  const activeFactionDeck = deck.filter((s) => s.faction === profile?.active_faction);
+  // Legacy slots without a faction are Vanguard (same rule as the server).
+  const activeFactionDeck = deck.filter(
+    (s) => (s.faction || 'Vanguard Kingdoms') === profile?.active_faction,
+  );
   const deckSize = activeFactionDeck.length;
+  const deckReady = deckSize === 15;
+  const initials = username.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
 
+  // Dec 2026 screen redesign (design canvas, "Home"): player strip with a
+  // settings gear (Logout now lives only in Settings), the drawn currency
+  // bar, a commander hero card, one big Battle button, then events, quests
+  // and shortcuts with drawn icons instead of emoji.
   return (
     <View style={styles.landingRoot}>
-      {isAnonymous && (
-        <Pressable
-          style={({ pressed }) => [
-            styles.saveProgressCorner,
-            pressed && styles.saveProgressCornerPressed,
-          ]}
-          onPress={() => showSaveModal('manual')}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel="Save your progress by creating an account"
-        >
-          <Text style={styles.saveProgressCornerText}>Save Progress</Text>
-        </Pressable>
-      )}
-      <TouchableOpacity
-        style={[styles.logoutCorner, isSigningOut && styles.disabled]}
-        onPress={onSignOut}
-        disabled={isSigningOut}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-      >
-        <Text style={styles.logoutCornerText}>Logout</Text>
-      </TouchableOpacity>
-
       <ScrollView
-        contentContainerStyle={styles.landingScroll}
+        contentContainerStyle={styles.homeScroll}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.greeting}>Welcome back,</Text>
-        <Text style={styles.greetingName}>{username}</Text>
-
-        <Pressable
-          onPress={() => router.push('/rewards')}
-          style={({ pressed }) => [
-            styles.levelTrackPressable,
-            pressed && styles.levelTrackPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="View level rewards"
-        >
-          <LevelProgressBar totalXp={stats?.total_xp ?? 0} compact />
-          {levelRewardsPending > 0 && (
-            <View style={styles.claimBadge}>
-              <Text style={styles.claimBadgeText}>CLAIM</Text>
+        <View style={styles.playerRow}>
+          <View style={styles.avatarRing}>
+            <View style={styles.avatarInner}>
+              <Text style={styles.avatarText}>{initials}</Text>
             </View>
+          </View>
+          <Pressable
+            onPress={() => router.push('/rewards')}
+            style={({ pressed }) => [styles.playerInfo, pressed && styles.pressedDim]}
+            accessibilityRole="button"
+            accessibilityLabel="View level rewards"
+          >
+            <Text style={styles.playerName} numberOfLines={1}>{username}</Text>
+            <LevelProgressBar totalXp={stats?.total_xp ?? 0} compact />
+          </Pressable>
+          {levelRewardsPending > 0 && (
+            <Pressable
+              onPress={() => router.push('/rewards')}
+              style={({ pressed }) => [styles.claimPill, pressed && styles.pressedDim]}
+              accessibilityRole="button"
+              accessibilityLabel="Claim level rewards"
+            >
+              <Text style={styles.claimPillText}>CLAIM</Text>
+            </Pressable>
           )}
-        </Pressable>
-
-        {wallet && (
-          <View style={styles.walletStrip}>
-            <Text style={styles.walletText}>
-              🪙 {wallet.coins} · 💎 {wallet.shards} · 🗝️ {wallet.keys} · ✨ {wallet.dust ?? 0}
-            </Text>
-          </View>
-        )}
-
-        {/* Active commander preview */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.commanderCard,
-            { borderLeftColor: accent },
-            pressed && styles.commanderCardPressed,
-          ]}
-          onPress={() => router.push('/guild-hall')}
-        >
-          <View style={[styles.commanderArt, { backgroundColor: accent }]}>
-            {commander?.image_url ? (
-              <ExpoImage
-                source={{ uri: commander.image_url }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                contentPosition="top"
-                cachePolicy="memory-disk"
-              />
-            ) : (
-              <Text style={styles.commanderArtFallback}>⚔</Text>
-            )}
-          </View>
-          <View style={styles.commanderInfo}>
-            <Text style={styles.commanderLabel}>Active Commander</Text>
-            <Text style={styles.commanderName}>
-              {commander?.name ?? profile?.selected_commander ?? '—'}
-            </Text>
-            <Text style={styles.commanderMeta}>
-              {commander?.lane ? `${commander.lane} · ` : ''}
-              {factionMeta?.name ?? profile?.active_faction ?? ''}
-            </Text>
-            <Text style={[styles.deckBadge, deckSize === 15 && { color: accent }]}>
-              Deck: {deckSize} / 15
-            </Text>
-          </View>
-        </Pressable>
-
-        {/* Release 1.1.0 — quest preview line, replaces the Daily Check-In
-            placeholder. Live subscribes to quest_progress and surfaces
-            either the most-progressed daily or a "ready to claim" alert. */}
-        <EventBanner />
-
-        <QuestPreviewLine />
-
-        {/* Quick Actions */}
-        <Text style={styles.sectionLabel}>Quick Actions</Text>
-        <View style={styles.quickActionsRow}>
-          <QuickAction
-            icon="⚔"
-            label="Battle"
-            onPress={() => router.push('/battle')}
-          />
-          <QuickAction
-            icon="🗺"
-            label="Campaign"
-            onPress={() => router.push('/campaign')}
-          />
-          <QuickAction
-            icon="📖"
-            label="Card Library"
-            onPress={() => router.push('/library')}
-          />
-          {profile && !profile.tutorial_completed && (
-            <QuickAction
-              icon="📜"
-              label="Tutorial"
-              accent
-              onPress={() => router.push('/tutorial')}
-            />
-          )}
+          <Pressable
+            onPress={() => router.push('/settings')}
+            style={({ pressed }) => [styles.gearButton, pressed && styles.pressedDim]}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
+            <GameIcon name="settings" size={18} color={EC.goldDeep} />
+          </Pressable>
         </View>
 
-        <TouchableOpacity
-          style={styles.howToPlayLink}
-          onPress={() => router.push('/how-to-play')}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        {isAnonymous && (
+          <Pressable
+            onPress={() => showSaveModal('manual')}
+            style={({ pressed }) => [styles.saveBanner, pressed && styles.pressedDim]}
+            accessibilityRole="button"
+            accessibilityLabel="Save your progress by creating an account"
+          >
+            <Text style={styles.saveBannerText}>Save your progress: create a free account</Text>
+          </Pressable>
+        )}
+
+        {wallet && <CurrencyBar wallet={wallet} />}
+
+        <Pressable
+          onPress={() => router.push('/guild-hall')}
+          style={({ pressed }) => [styles.heroCard, pressed && styles.pressedDim]}
+          accessibilityRole="button"
+          accessibilityLabel={`Active commander ${commander?.name ?? ''}. Open the Guild Hall.`}
         >
-          <Text style={styles.howToPlayLinkText}>❓ How to Play</Text>
-        </TouchableOpacity>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: accent, opacity: 0.25 }]} />
+          {commander?.image_url ? (
+            <ExpoImage
+              source={{ uri: commander.image_url }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              contentPosition="top"
+              cachePolicy="memory-disk"
+            />
+          ) : null}
+          <View style={styles.heroShade} />
+          <View style={styles.heroText}>
+            <Text style={styles.heroLabel}>ACTIVE COMMANDER</Text>
+            <Text style={styles.heroName} numberOfLines={1}>
+              {commander?.name ?? profile?.selected_commander ?? 'Choose a commander'}
+            </Text>
+            <View style={styles.heroMetaRow}>
+              <Text style={styles.heroMeta} numberOfLines={1}>
+                {factionMeta?.name ?? profile?.active_faction ?? ''}
+                {commander?.lane ? ` · ${commander.lane}` : ''}
+              </Text>
+              <View style={[styles.deckChip, deckReady ? styles.deckChipReady : styles.deckChipBuild]}>
+                <Text style={[styles.deckChipText, deckReady ? styles.deckChipTextReady : styles.deckChipTextBuild]}>
+                  {deckReady ? 'Deck 15 / 15 · Ready' : `Deck ${deckSize} / 15`}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push('/battle')}
+          style={({ pressed }) => [styles.battleButton, pressed && styles.battleButtonPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Battle"
+        >
+          <GameIcon name="battle" size={26} color="#fff3ec" strokeWidth={2} />
+          <View>
+            <Text style={styles.battleText}>BATTLE</Text>
+            <Text style={styles.battleSub}>Solo · Battle Mode · Campaign</Text>
+          </View>
+        </Pressable>
+
+        <EventBanner />
+        <QuestPreviewLine />
+
+        <View style={styles.shortcutRow}>
+          <Shortcut icon="campaign" label="Campaign" onPress={() => router.push('/campaign')} />
+          <Shortcut icon="library" label="Card Library" onPress={() => router.push('/library')} />
+          {profile && !profile.tutorial_completed ? (
+            <Shortcut icon="scroll" label="Tutorial" accent onPress={() => router.push('/tutorial')} />
+          ) : (
+            <Shortcut icon="help" label="How to Play" onPress={() => router.push('/how-to-play')} />
+          )}
+        </View>
       </ScrollView>
 
-      {/* Settings link — bottom right. /settings ships in Phase 9.5A;
-          /profile remains accessible via __DEV__ for raw debug fields. */}
-      <TouchableOpacity
-        style={styles.settingsLink}
-        onPress={() => router.push('/settings')}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <Text style={styles.settingsLinkText}>⚙ Settings</Text>
-      </TouchableOpacity>
       {__DEV__ && (
         <TouchableOpacity
           style={styles.devProfileLink}
           onPress={() => router.push('/profile')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={styles.devProfileLinkText}>🛠 /profile</Text>
+          <Text style={styles.devProfileLinkText}>dev: /profile</Text>
         </TouchableOpacity>
       )}
 
@@ -387,36 +371,97 @@ function LandingView({ username, onSignOut, isSigningOut }: LandingViewProps) {
   );
 }
 
-// ─── QuickAction button ──────────────────────────────────────────────────
+// ─── Shortcut tile ───────────────────────────────────────────────────────
 
-type QuickActionProps = {
-  icon: string;
+type ShortcutProps = {
+  icon: GameIconName;
   label: string;
   accent?: boolean;
   onPress: () => void;
 };
 
-function QuickAction({ icon, label, accent, onPress }: QuickActionProps) {
+function Shortcut({ icon, label, accent, onPress }: ShortcutProps) {
   return (
     <Pressable
       style={({ pressed }) => [
-        styles.quickAction,
-        accent && styles.quickActionAccent,
-        pressed && styles.quickActionPressed,
+        styles.shortcut,
+        accent && styles.shortcutAccent,
+        pressed && styles.pressedDim,
       ]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
     >
-      <Text style={[styles.quickActionIcon, accent && styles.quickActionIconAccent]}>
-        {icon}
-      </Text>
-      <Text style={[styles.quickActionLabel, accent && styles.quickActionLabelAccent]}>
-        {label}
-      </Text>
+      <GameIcon name={icon} size={20} color={accent ? EC.gold : EC.goldDeep} />
+      <Text style={styles.shortcutLabel}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  // ── Dec 2026 redesigned landing ──
+  homeScroll: { padding: 16, paddingTop: 12, gap: 12 },
+  pressedDim: { opacity: 0.75 },
+  playerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatarRing: {
+    width: 46, height: 46, borderRadius: 23, padding: 3,
+    backgroundColor: EC.goldBg, borderWidth: 1.5, borderColor: EC.gold,
+  },
+  avatarInner: {
+    flex: 1, borderRadius: 20, backgroundColor: '#16110a',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  avatarText: { color: '#f6e3b4', fontFamily: FONT.displayHeavy, fontSize: 13 },
+  playerInfo: { flex: 1, minWidth: 0, gap: 4 },
+  playerName: { color: EC.ink, fontFamily: FONT.display, fontSize: 15 },
+  claimPill: {
+    height: 30, paddingHorizontal: 10, borderRadius: 15, justifyContent: 'center',
+    borderWidth: 1, borderColor: EC.gold, backgroundColor: EC.goldBg,
+  },
+  claimPillText: { color: EC.goldSoft, fontFamily: FONT.display, fontSize: 11, letterSpacing: 1 },
+  gearButton: {
+    width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: EC.panelLine, backgroundColor: EC.well,
+  },
+  saveBanner: {
+    paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10,
+    borderWidth: 1, borderColor: '#4a7a2a', backgroundColor: 'rgba(31,58,36,0.6)',
+  },
+  saveBannerText: { color: '#bfeac6', fontSize: 13, fontWeight: '600', textAlign: 'center' },
+  heroCard: {
+    height: 230, borderRadius: 12, overflow: 'hidden', justifyContent: 'flex-end',
+    borderWidth: 1, borderColor: EC.goldRim, backgroundColor: '#16110a',
+  },
+  heroShade: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, height: 108,
+    backgroundColor: 'rgba(10,8,6,0.82)',
+  },
+  heroText: { paddingHorizontal: 14, paddingBottom: 12, gap: 4 },
+  heroLabel: { color: EC.goldDeep, fontSize: 10, fontWeight: '700', letterSpacing: 1.6 },
+  heroName: { color: EC.ink, fontFamily: FONT.displayHeavy, fontSize: 22 },
+  heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroMeta: { flex: 1, color: EC.inkSoft, fontSize: 12 },
+  deckChip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10, borderWidth: 1 },
+  deckChipReady: { backgroundColor: '#1f3a24', borderColor: EC.green },
+  deckChipBuild: { backgroundColor: EC.goldBg, borderColor: EC.goldRim },
+  deckChipText: { fontSize: 11, fontWeight: '700' },
+  deckChipTextReady: { color: '#bfeac6' },
+  deckChipTextBuild: { color: EC.goldSoft },
+  battleButton: {
+    height: 64, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 12, backgroundColor: EC.emberDeep, borderWidth: 1, borderColor: EC.emberRim,
+  },
+  battleButtonPressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
+  battleText: { color: '#fff3ec', fontFamily: FONT.displayHeavy, fontSize: 22, letterSpacing: 3 },
+  battleSub: { color: '#ffd9cc', fontSize: 11 },
+  shortcutRow: { flexDirection: 'row', gap: 8 },
+  shortcut: {
+    flex: 1, height: 62, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 5,
+    backgroundColor: EC.panel, borderWidth: 1, borderColor: EC.panelLine,
+  },
+  shortcutAccent: { borderColor: EC.gold },
+  shortcutLabel: { color: '#e8dcc0', fontFamily: FONT.display, fontSize: 11 },
+
   // ── Onboarding states (steps 0-3) — kept compatible with prior styling
   container: {
     flex: 1,

@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWalletAndCanSummon } from '../../src/hooks/useWalletAndCanSummon';
+import { CurrencyBar } from '../../src/components/common/CurrencyBar';
+import { EC, FONT } from '../../src/theme/ember';
 import { SummonTab } from '../../src/components/forge/SummonTab';
 import { CraftTab } from '../../src/components/forge/CraftTab';
 
@@ -40,11 +42,8 @@ export default function ForgeScreen() {
       </View>
 
       <View style={styles.walletStrip}>
-        <Text style={styles.walletText}>
-          🪙 {wallet.coins} · 💎 {wallet.shards} · 🗝️ {wallet.keys} · ✨ {wallet.dust ?? 0}
-        </Text>
+        <CurrencyBar wallet={wallet} />
       </View>
-
       <View style={styles.tabBar}>
         <TabButton
           label="Summon"
@@ -94,62 +93,55 @@ function TabButton({ label, active, onPress }: TabButtonProps) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
   topBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#222',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 6,
   },
   topBarTitle: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    color: EC.ink,
+    fontFamily: FONT.displayHeavy,
+    fontSize: 21,
+    letterSpacing: 1,
   },
   walletStrip: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#222',
-    alignItems: 'center',
+    paddingVertical: 8,
   },
-  walletText: {
-    color: '#ddd',
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
+  // Segmented Summon | Craft control (Dec 2026 redesign).
   tabBar: {
     flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#222',
+    marginHorizontal: 16,
+    marginBottom: 4,
+    padding: 3,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: EC.well,
+    borderWidth: 1,
+    borderColor: EC.panelLine,
   },
   tabButton: {
     flex: 1,
-    paddingVertical: 12,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabButtonActive: {},
+  tabButtonActive: {
+    backgroundColor: EC.goldBg,
+  },
   tabButtonPressed: {
     opacity: 0.7,
   },
   tabButtonText: {
-    color: '#888',
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    color: EC.inkFaint,
+    fontFamily: FONT.display,
+    fontSize: 13,
+    letterSpacing: 1,
   },
   tabButtonTextActive: {
-    color: '#FFD700',
+    color: EC.goldSoft,
   },
   tabButtonIndicator: {
-    position: 'absolute',
-    bottom: 0,
-    left: '20%',
-    right: '20%',
-    height: 2,
-    backgroundColor: '#FFD700',
+    display: 'none',
   },
   tabContent: {
     flex: 1,

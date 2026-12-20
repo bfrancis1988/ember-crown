@@ -26,9 +26,9 @@ const SEASON_WEEKS_NEEDED = 3;
 
 function rewardText(r: EventReward): string {
   const parts: string[] = [];
-  if (r.coins > 0) parts.push(`🪙 ${r.coins}`);
-  if (r.shards > 0) parts.push(`💎 ${r.shards}`);
-  if (r.keys > 0) parts.push(`🗝️ ${r.keys}`);
+  if (r.coins > 0) parts.push(`${r.coins} Coins`);
+  if (r.shards > 0) parts.push(`${r.shards} Shards`);
+  if (r.keys > 0) parts.push(`${r.keys} Keys`);
   return parts.join('  ');
 }
 

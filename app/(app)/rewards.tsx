@@ -25,9 +25,9 @@ import { FACTIONS } from '../../src/lib/factions';
 
 function formatCurrency(reward: LevelReward): string {
   const parts: string[] = [];
-  if (reward.coins) parts.push(`${reward.coins} 🪙`);
-  if (reward.shards) parts.push(`${reward.shards} 💎`);
-  if (reward.keys) parts.push(`${reward.keys} 🗝️`);
+  if (reward.coins) parts.push(`${reward.coins} Coins`);
+  if (reward.shards) parts.push(`${reward.shards} Shards`);
+  if (reward.keys) parts.push(`${reward.keys} Keys`);
   return parts.join('  ·  ') || '—';
 }
 
@@ -59,9 +59,9 @@ export default function RewardsScreen() {
     try {
       const r = await callClaimLevelRewards();
       const parts: string[] = [];
-      if (r.coins_earned) parts.push(`+${r.coins_earned} 🪙`);
-      if (r.shards_earned) parts.push(`+${r.shards_earned} 💎`);
-      if (r.keys_earned) parts.push(`+${r.keys_earned} 🗝️`);
+      if (r.coins_earned) parts.push(`+${r.coins_earned} Coins`);
+      if (r.shards_earned) parts.push(`+${r.shards_earned} Shards`);
+      if (r.keys_earned) parts.push(`+${r.keys_earned} Keys`);
       setSummary(parts.length ? `Claimed:  ${parts.join('   ')}` : 'Rewards claimed.');
       if (r.commanders_unlocked.length > 0) setCelebrateIds(r.commanders_unlocked);
     } catch (e) {

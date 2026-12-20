@@ -12,6 +12,7 @@ import {
 import { isQuestComplete, STREAK_QUEST_IDS } from '../../types/quests';
 import type { AssignedQuest } from '../../types/quests';
 import { renderRewardSegments } from '../../lib/quests';
+import { GameIcon } from '../common/GameIcon';
 
 type Props = {
   quest: AssignedQuest;
@@ -67,9 +68,10 @@ export function QuestCard({ quest, onClaim, isClaiming }: Props) {
       <View style={styles.footerRow}>
         <View style={styles.rewardRow}>
           {segments.map((seg, i) => (
-            <Text key={i} style={styles.rewardText}>
-              {seg.icon} {seg.amount}
-            </Text>
+            <View key={i} style={styles.rewardSeg}>
+              <GameIcon name={seg.icon} size={14} />
+              <Text style={styles.rewardText}>{seg.amount}</Text>
+            </View>
           ))}
         </View>
 
@@ -107,6 +109,7 @@ export function QuestCard({ quest, onClaim, isClaiming }: Props) {
 }
 
 const styles = StyleSheet.create({
+  rewardSeg: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   card: {
     backgroundColor: 'rgba(20, 20, 26, 0.85)',
     borderRadius: 10,

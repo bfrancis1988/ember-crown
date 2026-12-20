@@ -51,9 +51,9 @@ export default function QuestsScreen() {
         );
         const res = (await fn({ period, quest_id: quest.quest_id })).data;
         const parts: string[] = [];
-        if (res.coins_earned > 0) parts.push(`🪙 ${res.coins_earned}`);
-        if (res.shards_earned > 0) parts.push(`💎 ${res.shards_earned}`);
-        if (res.keys_earned > 0) parts.push(`🗝️ ${res.keys_earned}`);
+        if (res.coins_earned > 0) parts.push(`${res.coins_earned} Coins`);
+        if (res.shards_earned > 0) parts.push(`${res.shards_earned} Shards`);
+        if (res.keys_earned > 0) parts.push(`${res.keys_earned} Keys`);
         const earned = parts.join('  ');
         Alert.alert(
           'Reward Claimed',

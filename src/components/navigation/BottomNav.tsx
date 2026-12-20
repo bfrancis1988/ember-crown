@@ -10,35 +10,37 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
+import { GameIcon, type GameIconName } from '../common/GameIcon';
+import { EC, FONT } from '../../theme/ember';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type NavTab = {
   id: string;
   label: string;
-  icon: string;
+  icon: GameIconName;
   route: string;
   // pathnames that should show this tab as active (in addition to `route`).
   matchPrefixes?: string[];
 };
 
 const TABS: NavTab[] = [
-  { id: 'home', label: 'Home', icon: '🏠', route: '/home' },
+  { id: 'home', label: 'Home', icon: 'home', route: '/home' },
   {
     id: 'battle',
     label: 'Battle',
-    icon: '⚔️',
+    icon: 'battle',
     route: '/battle',
     matchPrefixes: ['/campaign'],
   },
   {
     id: 'forge',
     label: 'Forge',
-    icon: '⚒️',
+    icon: 'forge',
     route: '/forge',
     matchPrefixes: ['/summon', '/library'],
   },
-  { id: 'record', label: 'Record', icon: '📊', route: '/record' },
-  { id: 'guild', label: 'Guild', icon: '🛡️', route: '/guild-hall' },
+  { id: 'record', label: 'Record', icon: 'record', route: '/record' },
+  { id: 'guild', label: 'Guild', icon: 'guild', route: '/guild-hall' },
 ];
 
 function isTabActive(tab: NavTab, pathname: string): boolean {
@@ -76,9 +78,13 @@ export function BottomNav() {
             key={tab.id}
             style={styles.tab}
             onPress={() => handlePress(tab.route)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={tab.label}
             hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           >
-            <Text style={[styles.icon, active && styles.iconActive]}>{tab.icon}</Text>
+            {active && <View style={styles.activeBar} />}
+            <GameIcon name={tab.icon} size={22} color={active ? EC.gold : EC.inkFaint} />
             <Text style={[styles.label, active && styles.labelActive]}>{tab.label}</Text>
           </Pressable>
         );
@@ -96,9 +102,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    backgroundColor: 'rgba(15, 15, 20, 0.95)',
+    backgroundColor: 'rgba(8, 7, 10, 0.96)',
     borderTopWidth: 1,
-    borderTopColor: '#2a2a30',
+    borderTopColor: EC.panelLine,
     paddingTop: 8,
   },
   tab: {
@@ -115,12 +121,20 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 10,
-    color: '#888',
-    marginTop: 2,
-    letterSpacing: 0.3,
+    color: EC.inkFaint,
+    marginTop: 3,
+    fontFamily: FONT.display,
+    letterSpacing: 0.6,
   },
   labelActive: {
-    color: '#FFD700',
-    fontWeight: '700',
+    color: EC.gold,
+  },
+  activeBar: {
+    position: 'absolute',
+    top: -8,
+    left: '22%',
+    right: '22%',
+    height: 2,
+    backgroundColor: EC.gold,
   },
 });

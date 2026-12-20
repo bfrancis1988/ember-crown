@@ -138,9 +138,9 @@ export default function RecordScreen() {
           </Section>
 
           <Section title="Current Balance">
-            <Stat label="🪙 Coins" value={String(wallet?.coins ?? 0)} />
-            <Stat label="💎 Shards" value={String(wallet?.shards ?? 0)} />
-            <Stat label="🗝️ Keys" value={String(wallet?.keys ?? 0)} />
+            <Stat label="Coins" value={String(wallet?.coins ?? 0)} />
+            <Stat label="Shards" value={String(wallet?.shards ?? 0)} />
+            <Stat label="Keys" value={String(wallet?.keys ?? 0)} />
             <Stat label="✨ Dust" value={String(wallet?.dust ?? 0)} />
           </Section>
 

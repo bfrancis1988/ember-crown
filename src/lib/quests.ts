@@ -60,11 +60,14 @@ export function countClaimableQuests(quests: AssignedQuest[]): number {
   return n;
 }
 
-// Render reward as a row of "🪙 100" / "🗝️ 1" segments. Zero amounts hidden.
-export function renderRewardSegments(reward: QuestReward): { icon: string; amount: number }[] {
-  const out: { icon: string; amount: number }[] = [];
-  if (reward.coins > 0) out.push({ icon: '🪙', amount: reward.coins });
-  if (reward.shards > 0) out.push({ icon: '💎', amount: reward.shards });
-  if (reward.keys > 0) out.push({ icon: '🗝️', amount: reward.keys });
+// Render reward as a row of currency segments. Zero amounts hidden.
+// Dec 2026: `icon` is a GameIcon name (drawn icon), no longer an emoji.
+export function renderRewardSegments(
+  reward: QuestReward,
+): { icon: 'coin' | 'shard' | 'key'; amount: number }[] {
+  const out: { icon: 'coin' | 'shard' | 'key'; amount: number }[] = [];
+  if (reward.coins > 0) out.push({ icon: 'coin', amount: reward.coins });
+  if (reward.shards > 0) out.push({ icon: 'shard', amount: reward.shards });
+  if (reward.keys > 0) out.push({ icon: 'key', amount: reward.keys });
   return out;
 }

@@ -70,7 +70,8 @@
           "iosUrlScheme": "com.googleusercontent.apps.903632353042-hv7jed3m5icii256q5snbsblrqett9h2"
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-font"
     ],
     "extra": {
       "router": {},
