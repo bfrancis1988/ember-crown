@@ -1,13 +1,14 @@
 // src/components/summon/BannerCard.tsx
 // One summon banner. Dec 2026 screen redesign (design canvas, "Forge"):
-// a rarity crystal, the description, the drop rates as a bar plus
+// the summon door art, the description, the drop rates as a bar plus
 // percentages, how many pulls you can afford, and a Summon button.
 // Drop rates come straight from BANNERS weights (src/lib/banners.ts), which
 // mirror the server's functions/src/lib/banners.ts.
 
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Image as ExpoImage } from 'expo-image';
+import { BANNER_DOOR, DOORS } from './summonArt';
 import type { Banner, BannerId, CurrencyType, Rarity } from '../../lib/banners';
 import { RARITY_CRYSTAL_COLORS } from './rarityColors';
 import { GameIcon } from '../common/GameIcon';
@@ -60,12 +61,15 @@ export function BannerCard({ banner, canAfford, onPress, isPulling, affordCount 
 
   return (
     <View style={[styles.card, canAfford ? styles.cardReady : styles.cardDim]}>
-      <View style={styles.crystalWell}>
-        <Svg width={52} height={76} viewBox="0 0 56 80">
-          <Path d="M28 2l22 26-22 50L6 28z" fill={crystal} opacity={0.92} />
-          <Path d="M28 2l-9 26 9 50 9-50zM6 28h44" fill="none" stroke="#0b0a10" strokeWidth={1.5} opacity={0.5} />
-          <Path d="M28 2l9 26H19z" fill="#ffffff" opacity={0.25} />
-        </Svg>
+      <View style={styles.doorWell}>
+        <ExpoImage
+          source={DOORS[BANNER_DOOR[banner.id]]}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          contentPosition="center"
+          accessibilityIgnoresInvertColors
+        />
+        <View style={[styles.doorGlow, { backgroundColor: crystal }]} />
       </View>
 
       <View style={styles.body}>
@@ -129,14 +133,22 @@ const styles = StyleSheet.create({
   },
   cardReady: { borderColor: EC.goldRim },
   cardDim: { borderColor: EC.panelLine },
-  crystalWell: {
-    width: 80,
+  // Brad's summon door art fills the left panel (Dec 2026).
+  doorWell: {
+    width: 96,
     borderRadius: 10,
+    overflow: 'hidden',
     backgroundColor: '#0f0d12',
     borderWidth: 1,
     borderColor: '#2a2430',
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  doorGlow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 3,
+    opacity: 0.9,
   },
   body: { flex: 1, minWidth: 0, gap: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },

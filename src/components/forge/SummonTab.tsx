@@ -33,6 +33,8 @@ import { SummonCrystalAnimation } from '../summon/SummonCrystalAnimation';
 import { RARITY_CRYSTAL_COLORS } from '../summon/rarityColors';
 import { resetAllSummonSkipState } from '../summon/summonSkipStorage';
 import { SummonPending } from '../summon/SummonPending';
+import { BANNER_DOOR, DOORS, RARITY_DOOR } from '../summon/summonArt';
+import { Image as ExpoImage } from 'expo-image';
 import { summonErrorCopy } from '../../lib/summonErrors';
 
 type SummonInput = { bannerId: BannerId };
@@ -145,6 +147,20 @@ export function SummonTab() {
           />
         ) : (
           <View style={styles.summonBackdrop}>
+            {/* Brad's door art behind the crystal: the banner's door while
+                the server picks, then the door of the rarity you pulled. */}
+            <ExpoImage
+              source={
+                DOORS[
+                  stage === 'cracking' && lastResult
+                    ? RARITY_DOOR[lastResult.rarity]
+                    : BANNER_DOOR[lastBannerId ?? 'common']
+                ]
+              }
+              style={[StyleSheet.absoluteFill, styles.summonDoor]}
+              contentFit="cover"
+              transition={350}
+            />
             {stage === 'forming' && <SummonPending />}
             {stage === 'cracking' && lastResult && (
               <SummonCrystalAnimation
@@ -232,7 +248,8 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   bannerWrap: { marginBottom: 14 },
-  summonBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)' },
+  summonBackdrop: { flex: 1, backgroundColor: '#050407' },
+  summonDoor: { opacity: 0.45 },
 });
 
 const devStyles = StyleSheet.create({
