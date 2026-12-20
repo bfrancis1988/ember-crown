@@ -17,9 +17,10 @@ import { MatchCard } from '../MatchCard';
 import type { GhostEntry } from './MatchOverlay';
 
 const FLIGHT_DURATION_MS = 350;
-// Lane cards render at width 56 (LaneRow's cardWrap). The ghost view is sized
-// to that, and scaled up at the source so a wider hand card lands seamlessly.
-const LANE_CARD_WIDTH = 56;
+// Lane cards render at width 50 (LaneRow strip cardWrapStrip, Dec 2026). The
+// ghost view is sized to that, and scaled up at the source so a wider hand
+// card lands seamlessly.
+const LANE_CARD_WIDTH = 50;
 
 type Props = {
   spec: GhostEntry;

@@ -30,6 +30,9 @@ import {
   type PlayTransitionEvent,
 } from '../../../src/hooks/useBoardObserver';
 import { LaneRow } from '../../../src/components/match/LaneRow';
+import { LanePairRow } from '../../../src/components/match/LanePairRow';
+import { GameIcon } from '../../../src/components/common/GameIcon';
+import { EC, FONT } from '../../../src/theme/ember';
 import { CommanderTile } from '../../../src/components/match/CommanderTile';
 import { HandFan } from '../../../src/components/match/HandFan';
 import { MatchCompleteOverlay } from '../../../src/components/match/MatchCompleteOverlay';
@@ -58,7 +61,6 @@ import type {
 // Mirrored lane order: top-down on each side. The "front line" sits between
 // each side's Melee row, so opponent's Melee is across from player's Melee.
 const PLAYER_LANE_ORDER: Lane[] = ['Melee', 'Ranged', 'Siege'];
-const OPPONENT_LANE_ORDER: Lane[] = ['Siege', 'Ranged', 'Melee'];
 
 type CompleteTutorialResult = {
   success: true;
@@ -81,11 +83,12 @@ function buildFactionColorMap(): Map<string, string> {
 // card can't stay suppressed (invisible) indefinitely.
 const FLIGHT_TIMEOUT_MS = 5000;
 
-// Lane cards render at width 56 (LaneRow cardWrap) with a 6px gap; the lane
-// row's label column (64) + horizontal padding (8) precede the card area.
-const GHOST_LANE_CARD_W = 56;
+// Dec 2026 redesign: lane cards sit in LaneRow strips (inside LanePairRow) at
+// width 50 with a 6px gap, and the strip starts at its card area (the score
+// shield is outside the measured node), so there is no x offset.
+const GHOST_LANE_CARD_W = 50;
 const GHOST_LANE_CARD_GAP = 6;
-const LANE_CARD_AREA_OFFSET_X = 72;
+const LANE_CARD_AREA_OFFSET_X = 0;
 
 type Flight = {
   kind: 'own' | 'opponent';
@@ -872,10 +875,14 @@ function MatchScreenInner() {
     <View style={styles.screen}>
       {/* Top bar */}
       <View style={styles.topBar}>
-        <Text style={styles.topBarText}>Round {session.current_round}</Text>
-        <Text style={styles.topBarText}>
-          VP {myVp} – {oppVp}
-        </Text>
+        <Text style={styles.topBarRound}>ROUND {session.current_round} OF 3</Text>
+        <View style={styles.vpPill} accessibilityLabel={`Victory points: you ${myVp}, opponent ${oppVp}`}>
+          <GameIcon name="crown" size={14} color={EC.gold} />
+          <Text style={[styles.vpNum, { color: EC.gold }]}>{myVp}</Text>
+          <Text style={styles.vpLabel}>VP</Text>
+          <Text style={[styles.vpNum, { color: EC.emberSoft }]}>{oppVp}</Text>
+          <GameIcon name="crown" size={14} color={EC.emberSoft} />
+        </View>
         <TouchableOpacity onPress={handleRetreat} hitSlop={10}>
           <Text style={styles.retreatText}>Retreat</Text>
         </TouchableOpacity>
@@ -911,56 +918,63 @@ function MatchScreenInner() {
           hasPassed={oppPassed}
         />
 
-        {/* Opponent lanes (top-down: Siege, Ranged, Melee) */}
-        {OPPONENT_LANE_ORDER.map((lane) => (
-          <LaneRow
-            key={`opp-${lane}`}
-            lane={lane}
-            owner={opponentSide}
-            viewerSide={viewerSide}
-            cards={cardsBySideAndLane(opponentSide, lane)}
-            cardLibraryMap={cardLibraryMap}
-            factionColorMap={factionColorMap}
-            laneTotal={laneTotal(opponentSide, lane, cards, session)}
-            isDebuffed={laneDebuffed(opponentSide, lane, session)}
-            isCommanderActive={oppCommanderActiveLane === lane}
-            isTappable={laneTappableFor(opponentSide)}
-            isOptimalForSelected={laneIsOptimalForSelected(lane, opponentSide)}
-            suppressedIds={suppressedIds}
-            powerSeq={powerSeqRef.current}
-            onTapLane={() => {
-              if (selectedInstanceId) handleLaneTap(selectedInstanceId, lane);
-            }}
-          />
-        ))}
-
-        {/* Front line divider */}
-        <View style={styles.frontLine}>
-          <View style={styles.frontLineBar} />
-          <Text style={styles.frontLineText}>FRONT LINE</Text>
-          <View style={styles.frontLineBar} />
-        </View>
-
-        {/* Player lanes (top-down: Melee, Ranged, Siege) */}
+        {/* Dec 2026 redesign (Option B, stacked rows): one framed row per lane
+            with the opponent's cards on top and yours below, plus a score
+            shield. The strips keep the same animation targets and taps. */}
         {PLAYER_LANE_ORDER.map((lane) => (
-          <LaneRow
-            key={`me-${lane}`}
+          <LanePairRow
+            key={`pair-${lane}`}
             lane={lane}
-            owner={viewerSide}
-            viewerSide={viewerSide}
-            cards={cardsBySideAndLane(viewerSide, lane)}
-            cardLibraryMap={cardLibraryMap}
-            factionColorMap={factionColorMap}
-            laneTotal={laneTotal(viewerSide, lane, cards, session)}
-            isDebuffed={laneDebuffed(viewerSide, lane, session)}
-            isCommanderActive={myCommanderActiveLane === lane}
-            isTappable={laneTappableFor(viewerSide)}
-            isOptimalForSelected={laneIsOptimalForSelected(lane, viewerSide)}
-            suppressedIds={suppressedIds}
-            powerSeq={powerSeqRef.current}
-            onTapLane={() => {
-              if (selectedInstanceId) handleLaneTap(selectedInstanceId, lane);
-            }}
+            foeTotal={laneTotal(opponentSide, lane, cards, session)}
+            myTotal={laneTotal(viewerSide, lane, cards, session)}
+            foeDebuffed={laneDebuffed(opponentSide, lane, session)}
+            myDebuffed={laneDebuffed(viewerSide, lane, session)}
+            foeCommander={oppCommanderActiveLane === lane}
+            myCommander={myCommanderActiveLane === lane}
+            highlight={laneTappableFor(viewerSide) || laneTappableFor(opponentSide)}
+            optimal={laneIsOptimalForSelected(lane, viewerSide)}
+            foeStrip={
+              <LaneRow
+                variant="strip"
+                lane={lane}
+                owner={opponentSide}
+                viewerSide={viewerSide}
+                cards={cardsBySideAndLane(opponentSide, lane)}
+                cardLibraryMap={cardLibraryMap}
+                factionColorMap={factionColorMap}
+                laneTotal={laneTotal(opponentSide, lane, cards, session)}
+                isDebuffed={laneDebuffed(opponentSide, lane, session)}
+                isCommanderActive={oppCommanderActiveLane === lane}
+                isTappable={laneTappableFor(opponentSide)}
+                isOptimalForSelected={laneIsOptimalForSelected(lane, opponentSide)}
+                suppressedIds={suppressedIds}
+                powerSeq={powerSeqRef.current}
+                onTapLane={() => {
+                  if (selectedInstanceId) handleLaneTap(selectedInstanceId, lane);
+                }}
+              />
+            }
+            myStrip={
+              <LaneRow
+                variant="strip"
+                lane={lane}
+                owner={viewerSide}
+                viewerSide={viewerSide}
+                cards={cardsBySideAndLane(viewerSide, lane)}
+                cardLibraryMap={cardLibraryMap}
+                factionColorMap={factionColorMap}
+                laneTotal={laneTotal(viewerSide, lane, cards, session)}
+                isDebuffed={laneDebuffed(viewerSide, lane, session)}
+                isCommanderActive={myCommanderActiveLane === lane}
+                isTappable={laneTappableFor(viewerSide)}
+                isOptimalForSelected={laneIsOptimalForSelected(lane, viewerSide)}
+                suppressedIds={suppressedIds}
+                powerSeq={powerSeqRef.current}
+                onTapLane={() => {
+                  if (selectedInstanceId) handleLaneTap(selectedInstanceId, lane);
+                }}
+              />
+            }
           />
         ))}
 
@@ -1091,9 +1105,10 @@ export default function MatchScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Dec 2026 redesign: let the global title-art background show through.
   screen: {
     flex: 1,
-    backgroundColor: '#0e0e0e',
+    backgroundColor: 'rgba(7,6,10,0.35)',
   },
   centeredScreen: {
     flex: 1,
@@ -1125,11 +1140,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 56,
-    paddingBottom: 10,
-    backgroundColor: '#181818',
+    paddingBottom: 8,
+    backgroundColor: 'rgba(8,7,10,0.9)',
     borderBottomWidth: 1,
-    borderBottomColor: '#222',
+    borderBottomColor: EC.panelLine,
   },
+  topBarRound: {
+    color: '#c9b48a',
+    fontFamily: FONT.display,
+    fontSize: 11,
+    letterSpacing: 1.6,
+  },
+  vpPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    backgroundColor: EC.well,
+    borderWidth: 1,
+    borderColor: '#4a3a24',
+  },
+  vpNum: { fontFamily: FONT.displayHeavy, fontSize: 16 },
+  vpLabel: { color: EC.inkFaint, fontSize: 10 },
   topBarText: {
     color: '#f5e7c2',
     fontSize: 14,
@@ -1141,17 +1175,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  // Turn ribbon (Dec 2026 redesign).
   banner: {
+    marginHorizontal: 8,
+    marginTop: 6,
+    marginBottom: 2,
     paddingHorizontal: 16,
-    paddingVertical: 6,
-    backgroundColor: '#141414',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1f1f1f',
+    paddingVertical: 7,
+    borderRadius: 6,
+    backgroundColor: '#3a1a0f',
+    borderWidth: 1,
+    borderColor: '#5a2a18',
+    alignItems: 'center',
   },
   bannerText: {
-    color: '#bbb',
-    fontSize: 12,
-    fontWeight: '600',
+    color: '#f6d78a',
+    fontFamily: FONT.display,
+    fontSize: 12.5,
+    letterSpacing: 0.5,
   },
   bannerError: {
     color: '#e05a5a',
@@ -1165,9 +1206,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   dock: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(10,10,15,0.92)',
+    borderTopWidth: 1,
+    borderTopColor: EC.panelLine,
+    backgroundColor: 'rgba(8,7,10,0.92)',
     paddingTop: 4,
   },
   frontLine: {
@@ -1199,18 +1240,19 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginTop: 8,
     paddingHorizontal: 16,
-    borderRadius: 8,
+    minHeight: 46,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#3a2c12',
-    backgroundColor: '#1a1a1a',
+    borderColor: EC.emberRim,
+    backgroundColor: EC.emberDeep,
     justifyContent: 'center',
     alignItems: 'center',
-    minWidth: 76,
+    minWidth: 88,
   },
   passButtonText: {
-    color: '#d4a04a',
-    fontSize: 14,
-    fontWeight: '800',
+    color: '#fff3ec',
+    fontFamily: FONT.displayHeavy,
+    fontSize: 15,
     letterSpacing: 2,
   },
   disabled: {

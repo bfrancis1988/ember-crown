@@ -79,6 +79,7 @@ export function HandFan({
               ]}
             >
               <MatchCard
+                tone="mine"
                 card={c}
                 cardLibraryEntry={entry}
                 factionColor={color}

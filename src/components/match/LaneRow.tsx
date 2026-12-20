@@ -42,6 +42,9 @@ type Props = {
   // to trigger its power-change scale pulse.
   powerSeq: ReadonlyMap<string, number>;
   onTapLane: () => void;
+  /** Dec 2026 redesign: 'strip' = cards only, inside a LanePairRow that draws
+   *  the lane frame, totals and badges. 'row' = the original full row. */
+  variant?: 'row' | 'strip';
 };
 
 const FALLBACK_FACTION_COLOR = '#555';
@@ -134,7 +137,9 @@ export function LaneRow({
   suppressedIds,
   powerSeq,
   onTapLane,
+  variant = 'row',
 }: Props) {
+  const isStrip = variant === 'strip';
   const { registerNode } = useMatchOverlay();
   // Registry key for the hand-to-lane ghost target — the lane's row container.
   const laneKey = `lane:${owner}:${lane}`;
@@ -145,17 +150,20 @@ export function LaneRow({
       ? '#e05a5a'
       : '#f5e7c2';
 
-  const containerStyle = [
-    styles.row,
-    isOpponent ? styles.rowOpponent : styles.rowPlayer,
-    isTappable && styles.rowTappable,
-    // rowOptimal uses shadow only — additive, so it stacks with rowTappable's
-    // gold border instead of overriding it.
-    isOptimalForSelected && styles.rowOptimal,
-  ];
+  const containerStyle = isStrip
+    ? [styles.strip, isTappable && styles.stripTappable]
+    : [
+        styles.row,
+        isOpponent ? styles.rowOpponent : styles.rowPlayer,
+        isTappable && styles.rowTappable,
+        // rowOptimal uses shadow only — additive, so it stacks with rowTappable's
+        // gold border instead of overriding it.
+        isOptimalForSelected && styles.rowOptimal,
+      ];
 
   const Inner = (
     <>
+      {!isStrip && (
       <View style={styles.labelCol}>
         <Text style={styles.laneLabel}>{lane.toUpperCase()}</Text>
         <Text style={[styles.laneTotal, { color: totalColor }]}>{laneTotal}</Text>
@@ -164,13 +172,16 @@ export function LaneRow({
           <PulsingDebuffBadge visible={isDebuffed} />
         </View>
       </View>
+      )}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.cardsRow}
       >
         {cards.length === 0 ? (
-          <Text style={styles.empty}>{isTappable ? 'Drop here' : 'Empty'}</Text>
+          <Text style={[styles.empty, isStrip && styles.emptyStrip]}>
+            {isTappable ? 'Tap to play here' : isStrip ? '' : 'Empty'}
+          </Text>
         ) : (
           cards.map((c) => {
             const entry = cardLibraryMap.get(c.card_id);
@@ -182,12 +193,13 @@ export function LaneRow({
               <View
                 key={c.instance_id}
                 ref={(node) => registerNode(`card:${c.instance_id}`, node)}
-                style={styles.cardWrap}
+                style={isStrip ? styles.cardWrapStrip : styles.cardWrap}
               >
                 <MatchCard
                   card={c}
                   cardLibraryEntry={entry}
                   factionColor={color}
+                  tone={isOpponent ? 'foe' : 'mine'}
                   powerChangeSeq={powerSeq.get(c.instance_id)}
                 />
               </View>
@@ -283,6 +295,25 @@ const styles = StyleSheet.create({
   },
   cardWrap: {
     width: 56,
+  },
+  // Strip variant (inside LanePairRow).
+  strip: {
+    flex: 1,
+    minHeight: 72,
+    justifyContent: 'center',
+    borderRadius: 6,
+    paddingVertical: 2,
+  },
+  stripTappable: {
+    backgroundColor: 'rgba(240,196,106,0.10)',
+  },
+  cardWrapStrip: {
+    width: 50,
+  },
+  emptyStrip: {
+    color: '#c9b48a',
+    fontStyle: 'normal',
+    fontWeight: '600',
   },
   empty: {
     color: '#444',

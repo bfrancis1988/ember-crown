@@ -33,6 +33,15 @@ type Props = {
   // powerDeltas — bumps when this card's power changes, triggering the scale
   // pulse. MatchCard does no power diffing of its own.
   powerChangeSeq?: number;
+  /** Dec 2026 redesign: whose card it is. Rings the power gem gold (yours)
+   *  or ember (opponent's). Omitted = neutral. */
+  tone?: 'mine' | 'foe';
+};
+
+const TONE_RING: Record<'mine' | 'foe' | 'neutral', string> = {
+  mine: '#f0c46a',
+  foe: '#e0563a',
+  neutral: '#8f887d',
 };
 
 const RARITY_BORDER: Record<Rarity, string> = {
@@ -52,6 +61,7 @@ export function MatchCard({
   onPress,
   onLongPress,
   powerChangeSeq,
+  tone,
 }: Props) {
   const borderColor = RARITY_BORDER[cardLibraryEntry.rarity] ?? RARITY_BORDER.Common;
   const [imageError, setImageError] = useState(false);
@@ -131,22 +141,22 @@ export function MatchCard({
         </View>
       )}
 
-      {/* Bottom overlay: name + power */}
+      {/* Dec 2026 redesign: power gem top-left, ringed in the owner's colour.
+          The number keeps its buff/debuff colour (green / red / cream). */}
+      <View style={[styles.gem, { borderColor: TONE_RING[tone ?? 'neutral'] }]}>
+        <Reanimated.Text style={[styles.gemPower, powerAnimStyle]}>{cur}</Reanimated.Text>
+      </View>
+
+      {/* Bottom strip: name, plus base power when it differs */}
       <View style={styles.overlay}>
         <Text style={styles.name} numberOfLines={1}>
           {cardLibraryEntry.card_name}
         </Text>
-        <View style={styles.bottomRow}>
-          <Text style={styles.klass} numberOfLines={1}>
-            {cardLibraryEntry.klass}
+        {base !== cur && (
+          <Text style={styles.basePowerLine} numberOfLines={1}>
+            base {base}
           </Text>
-          <View style={styles.powerPair}>
-            {base !== cur && <Text style={styles.basePower}>{base}</Text>}
-            <Reanimated.Text style={[styles.power, powerAnimStyle]}>
-              {cur}
-            </Reanimated.Text>
-          </View>
-        </View>
+        )}
       </View>
     </View>
   );
@@ -230,14 +240,40 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 4,
+    paddingVertical: 3,
+    backgroundColor: 'rgba(10,8,6,0.82)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(240,196,106,0.25)',
   },
   name: {
-    color: '#fff',
-    fontSize: 11,
+    color: '#f2e6c8',
+    fontSize: 9.5,
     fontWeight: '600',
+    textAlign: 'center',
+  },
+  basePowerLine: {
+    color: '#a39e94',
+    fontSize: 8.5,
+    textAlign: 'center',
+  },
+  gem: {
+    position: 'absolute',
+    top: 3,
+    left: 3,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 3,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    backgroundColor: 'rgba(18,14,8,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gemPower: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    lineHeight: 15,
   },
   bottomRow: {
     flexDirection: 'row',
