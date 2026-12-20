@@ -30,6 +30,22 @@
   `runBotTurn` function) instead of waiting for the database trigger, and
   its first turn no longer stalls when it wins the coin flip.
 
+### New look
+
+- Battle screen: one framed row per lane with both sides, a score shield
+  and a Winning / Tied / Losing tag; power gems ringed gold (yours) or ember
+  (opponent's); crown VP pill, turn ribbon and a bold Pass button.
+- Home: player strip with a settings gear, currency bar, commander card
+  with a deck-ready chip, a big Battle button, events, quests, shortcuts.
+  Logout now lives in Settings only.
+- Guild Hall: the card collection gets most of the screen; commander and
+  saved decks open in sheets; Save updates the deck you're on.
+- Forge: currency bar (tap a currency to see what it's for), Summon | Craft
+  tabs; each summon shows its drop rates and how many you can afford.
+- Summons play the crystal animation every time (it was only on a
+  developer test button), with plain error messages.
+- Cinzel display font and one drawn icon set in place of emoji.
+
 ### Fixes from the Dec 2026 playtest
 
 - Summon no longer fails with "INTERNAL" when a pull unlocks a faction.
