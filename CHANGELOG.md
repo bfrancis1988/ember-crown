@@ -15,6 +15,13 @@
   retried without watching another one.
 - Failed ads are logged to Analytics as `ad_failed` with AdMob's reason.
 
+### Battle tab
+
+- Each mode is an art banner with a drawn icon and a clear button; the rank
+  panel shows a tier emblem and how many wins to the next tier.
+- When Solo can't start (no commander after switching factions, or an
+  unfinished deck), its button now goes to the Guild Hall to fix it.
+
 ### Notes
 
 - Deploy functions first: new `swapDailyQuest`, changed `summonCard` and

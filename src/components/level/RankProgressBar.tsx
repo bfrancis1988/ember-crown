@@ -4,8 +4,11 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { tierProgress, TIER_COLORS, TIERS } from '../../lib/rankTiers';
+import { tierProgress, TIER_COLORS, TIERS, WIN_POINTS } from '../../lib/rankTiers';
 import { AccentPanel } from '../common/AccentPanel';
+import { GameIcon } from '../common/GameIcon';
+import { withAlpha } from '../../lib/colors';
+import { EC, FONT } from '../../theme/ember';
 
 type Props = {
   points: number;
@@ -16,81 +19,54 @@ export function RankProgressBar({ points }: Props) {
   const color = TIER_COLORS[p.tier];
   const pct = Math.max(0, Math.min(100, Math.round(p.fraction * 100)));
   const nextTier = p.isMax ? null : TIERS[p.index + 1];
+  const wins = Math.ceil(p.pointsToNext / WIN_POINTS);
 
   return (
-    <AccentPanel accent={color} radius={12} style={styles.card} contentStyle={styles.content}>
-      <View style={styles.headerRow}>
-        <View style={styles.left}>
-          <Text style={styles.label}>BATTLE RANK</Text>
-          <Text style={[styles.tier, { color }]}>{p.tier}</Text>
+    <AccentPanel accent={color} radius={14} contentStyle={styles.content}>
+      <View style={[styles.emblem, { borderColor: color, backgroundColor: withAlpha(color, 0.18) }]}>
+        <GameIcon name="crown" size={28} color={color} />
+      </View>
+      <View style={styles.info}>
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={styles.label}>BATTLE RANK</Text>
+            <Text style={[styles.tier, { color }]}>{p.tier}</Text>
+          </View>
+          <Text style={styles.points}>
+            {p.isMax
+              ? `${p.points.toLocaleString()} pts`
+              : `${p.intoTier} / ${p.tierWidth}`}
+          </Text>
         </View>
-        <Text style={styles.points}>
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${pct}%`, backgroundColor: color }]} />
+        </View>
+        <Text style={styles.sub}>
           {p.isMax
-            ? `${p.points.toLocaleString()} pts`
-            : `${p.intoTier} / ${p.tierWidth} pts`}
+            ? 'Top tier reached.'
+            : `${wins} ${wins === 1 ? 'win' : 'wins'} to ${nextTier}`}
         </Text>
       </View>
-
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct}%`, backgroundColor: color }]} />
-      </View>
-
-      <Text style={styles.sub}>
-        {p.isMax
-          ? 'Top tier reached.'
-          : `${p.pointsToNext} points to ${nextTier}`}
-      </Text>
     </AccentPanel>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: 14,
-  },
-  content: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-  },
-  headerRow: {
-    flexDirection: 'row',
+  content: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+  emblem: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
+    justifyContent: 'center',
   },
-  left: { flexDirection: 'column' },
-  label: {
-    color: '#888',
-    fontSize: 10,
-    letterSpacing: 1.5,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    marginBottom: 2,
-  },
-  tier: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  points: {
-    color: '#bbb',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  track: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#1f1f24',
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  sub: {
-    color: '#888',
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 8,
-  },
+  info: { flex: 1, minWidth: 0, gap: 7 },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  label: { color: EC.inkFaint, fontSize: 10, letterSpacing: 1.6, fontWeight: '800' },
+  tier: { fontFamily: FONT.displayHeavy, fontSize: 21 },
+  points: { color: EC.inkSoft, fontSize: 13, fontWeight: '700' },
+  track: { height: 8, borderRadius: 4, backgroundColor: EC.bar, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 4 },
+  sub: { color: EC.inkMuted, fontSize: 12, fontWeight: '600' },
 });
