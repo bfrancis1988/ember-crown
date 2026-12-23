@@ -18,9 +18,12 @@ type Props = {
   quest: AssignedQuest;
   onClaim: () => void;
   isClaiming: boolean;
+  // Set only while an ad swap is allowed for this quest.
+  onSwap?: () => void;
+  isSwapping?: boolean;
 };
 
-export function QuestCard({ quest, onClaim, isClaiming }: Props) {
+export function QuestCard({ quest, onClaim, isClaiming, onSwap, isSwapping = false }: Props) {
   const isComplete = isQuestComplete(quest);
   const isStreak = STREAK_QUEST_IDS.has(quest.quest_id);
   const ratio = quest.target > 0 ? Math.min(1, quest.progress / quest.target) : 0;
@@ -99,8 +102,30 @@ export function QuestCard({ quest, onClaim, isClaiming }: Props) {
           </Pressable>
         )}
         {!showAsClaimed && !showAsClaimable && (
-          <View style={[styles.claimButton, styles.claimButtonIdle]}>
-            <Text style={styles.claimIdleText}>In Progress</Text>
+          <View style={styles.idleRow}>
+            {onSwap && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.claimButton,
+                  styles.swapButton,
+                  pressed && styles.claimButtonPressed,
+                  isSwapping && styles.claimButtonDisabled,
+                ]}
+                onPress={onSwap}
+                disabled={isSwapping}
+                accessibilityRole="button"
+                accessibilityLabel={`Watch an ad to swap this quest: ${quest.title}`}
+              >
+                {isSwapping ? (
+                  <ActivityIndicator color="#d4a04a" size="small" />
+                ) : (
+                  <Text style={styles.swapText}>▶ Swap</Text>
+                )}
+              </Pressable>
+            )}
+            <View style={[styles.claimButton, styles.claimButtonIdle]}>
+              <Text style={styles.claimIdleText}>In Progress</Text>
+            </View>
           </View>
         )}
       </View>
@@ -222,6 +247,13 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#333',
   },
+  idleRow: { flexDirection: 'row', gap: 8 },
+  swapButton: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#d4a04a',
+  },
+  swapText: { color: '#d4a04a', fontSize: 12, fontWeight: '700' },
   claimReadyText: {
     color: '#111',
     fontSize: 13,

@@ -8,6 +8,7 @@ import type {
   AssignedQuest,
   QuestDefinition,
   QuestPeriod,
+  QuestProgress,
 } from './questTypes';
 import { getAllDefinitionsForPeriod } from './questDefinitions';
 import { factionSlug } from './questCycles';
@@ -132,6 +133,33 @@ export function assignNewQuests(
   const pool = getAllDefinitionsForPeriod(period);
   const picks = sampleQuests(pool, 3, ctx);
   return picks.map((def) => resolveAssignment(def, ctx));
+}
+
+// Draw a different daily to replace one the player swapped out. Never one they
+// hold now, and never one today's play has already finished: counters run all
+// day, so "Play 10 cards" could otherwise arrive complete. Starting progress
+// matches what the next settlement would compute. Null = nothing suitable.
+export function drawReplacementDaily(
+  progress: QuestProgress,
+  ctx: EligibilityContext,
+): AssignedQuest | null {
+  const held = new Set(progress.daily_quests.map((q) => q.quest_id));
+  let pool = getAllDefinitionsForPeriod('daily').filter((d) => !held.has(d.quest_id));
+
+  while (pool.length > 0) {
+    const [def] = sampleQuests(pool, 1, ctx);
+    if (!def) return null;
+    const quest = resolveAssignment(def, ctx);
+    if (def.tracker_kind === 'counter') {
+      const key = effectiveCounterKey(def.counter_key, quest.filter_value);
+      quest.progress = Math.min(quest.target, progress.daily_counters[key] ?? 0);
+    } else if (def.tracker_kind === 'win_streak') {
+      quest.progress = Math.min(quest.target, progress.current_win_streak ?? 0);
+    }
+    if (quest.progress < quest.target) return quest;
+    pool = pool.filter((d) => d.quest_id !== def.quest_id);
+  }
+  return null;
 }
 
 // Used by settlement and the claim hook to translate (counter_key, filter_value)

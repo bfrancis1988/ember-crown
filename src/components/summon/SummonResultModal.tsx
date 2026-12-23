@@ -31,7 +31,8 @@ type Props = {
   result: SummonResult | null;
   cardLibraryEntry: CardLibraryEntry | null;
   onClose: () => void;
-  onPullAgain: () => void;
+  // Omitted = no Pull Again button (free ad summons).
+  onPullAgain?: () => void;
   canPullAgain: boolean;
   /** Skip the wrapped stage: the crystal animation has just played. */
   instantReveal?: boolean;
@@ -236,16 +237,18 @@ export function SummonResultModal({
             <Pressable style={styles.closeButton} onPress={onClose}>
               <Text style={styles.closeButtonText}>Close</Text>
             </Pressable>
-            <Pressable
-              style={[
-                styles.pullAgainButton,
-                !canPullAgain && styles.pullAgainDisabled,
-              ]}
-              onPress={canPullAgain ? onPullAgain : undefined}
-              disabled={!canPullAgain}
-            >
-              <Text style={styles.pullAgainText}>Pull Again</Text>
-            </Pressable>
+            {onPullAgain ? (
+              <Pressable
+                style={[
+                  styles.pullAgainButton,
+                  !canPullAgain && styles.pullAgainDisabled,
+                ]}
+                onPress={canPullAgain ? onPullAgain : undefined}
+                disabled={!canPullAgain}
+              >
+                <Text style={styles.pullAgainText}>Pull Again</Text>
+              </Pressable>
+            ) : null}
           </View>
         </SafeAreaView>
       </Animated.View>

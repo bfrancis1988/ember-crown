@@ -10,6 +10,8 @@ export type PlayerWallet = {
   shards: number;
   keys: number;
   dust: number;
+  // When the player last used the free (ad) Common Summon. Server-written.
+  last_free_summon_at?: Timestamp;
   created_at: Timestamp;
   updated_at: Timestamp;
 };

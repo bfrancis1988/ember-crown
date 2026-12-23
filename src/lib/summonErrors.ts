@@ -15,13 +15,16 @@ const CURRENCY_NAME: Record<CurrencyType, string> = {
   dust: 'Dust',
 };
 
+function codeOf(err: unknown): string {
+  return typeof err === 'object' && err !== null && 'code' in err
+    ? String((err as { code: unknown }).code).replace(/^functions\//, '')
+    : '';
+}
+
 export type SummonErrorCopy = { title: string; message: string };
 
 export function summonErrorCopy(err: unknown, currency: CurrencyType): SummonErrorCopy {
-  const code =
-    typeof err === 'object' && err !== null && 'code' in err
-      ? String((err as { code: unknown }).code).replace(/^functions\//, '')
-      : '';
+  const code = codeOf(err);
 
   switch (code) {
     case 'failed-precondition':
@@ -48,4 +51,24 @@ export function summonErrorCopy(err: unknown, currency: CurrencyType): SummonErr
         message: 'Nothing was spent. Please try again in a moment.',
       };
   }
+}
+
+// Free (ad) summon. 'failed-precondition' = the 4-hour wait isn't over; every
+// other failure is worth retrying with the same ad.
+export function isRetryableSummonError(err: unknown): boolean {
+  return !['failed-precondition', 'invalid-argument'].includes(codeOf(err));
+}
+
+export function freeSummonErrorCopy(err: unknown): SummonErrorCopy {
+  if (!isRetryableSummonError(err)) {
+    return {
+      title: 'Free summon not ready',
+      message:
+        'The 4-hour wait is not over yet. If you just had a connection problem, your card may already be in your collection.',
+    };
+  }
+  return {
+    title: "The summon didn't go through",
+    message: 'Your ad still counts. Tap "Claim your free summon" to try again.',
+  };
 }

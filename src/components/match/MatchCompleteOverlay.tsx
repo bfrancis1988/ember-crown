@@ -21,7 +21,8 @@ import {
 } from 'react-native';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
-import { showRewardedAd } from '../../lib/admob';
+import { AD_OUTCOME_COPY, showRewardedAd } from '../../lib/admob';
+import { AD_SOLO_LOSS_COINS, AD_SOLO_WIN_COINS } from '../../lib/adRewards';
 import { Analytics } from '../../lib/analytics';
 import { useSaveProgressModal } from '../../contexts/SaveProgressContext';
 import type { MatchSession, Side } from '../../types/match';
@@ -255,9 +256,9 @@ export function MatchCompleteOverlay({
     setIsShowingAd(true);
     setAdError(null);
     try {
-      const earned = await showRewardedAd();
-      if (!earned) {
-        setAdError('Ad not completed. Try again?');
+      const outcome = await showRewardedAd(`match_${session.mode}`);
+      if (outcome !== 'earned') {
+        setAdError(AD_OUTCOME_COPY[outcome]);
         return;
       }
       const r = await onClaimWithAd();
@@ -298,7 +299,9 @@ export function MatchCompleteOverlay({
     const headerColor = isWin ? '#5cd35c' : '#e05a5a';
     const headerLabel = isWin ? 'VICTORY' : 'DEFEAT';
     const subtitle = isWin
-      ? 'Watched ad — rewards doubled!'
+      ? isCampaign
+        ? 'Watched ad — 50% more rewards!'
+        : 'Watched ad — coins doubled!'
       : 'Watched ad — bonus claimed!';
     const onReturn = isCampaign ? handleReturnToCampaign : onReturnHome;
     const returnLabel = isCampaign ? 'Return to Campaign' : 'Return Home';
@@ -391,7 +394,7 @@ export function MatchCompleteOverlay({
                 {isShowingAd ? (
                   <ActivityIndicator color="#d4a04a" />
                 ) : (
-                  <Text style={styles.adButtonText}>▶ Watch Ad to Bonus Rewards</Text>
+                  <Text style={styles.adButtonText}>▶ Watch Ad for Bonus Rewards</Text>
                 )}
               </TouchableOpacity>
             ) : null}
@@ -461,7 +464,7 @@ export function MatchCompleteOverlay({
                 {isShowingAd ? (
                   <ActivityIndicator color="#d4a04a" />
                 ) : (
-                  <Text style={styles.adButtonText}>▶ Watch Ad to Double Rewards</Text>
+                  <Text style={styles.adButtonText}>▶ Watch Ad for +50% Rewards</Text>
                 )}
               </TouchableOpacity>
             ) : null}
@@ -661,7 +664,7 @@ export function MatchCompleteOverlay({
     }
 
     // Pre-claim.
-    const adCopy = isWin ? '▶ Watch Ad to Double Rewards' : '▶ Watch Ad to Bonus Rewards';
+    const adCopy = `▶ Watch Ad: ${isWin ? AD_SOLO_WIN_COINS : AD_SOLO_LOSS_COINS} Coins`;
     return (
       <View style={styles.backdrop}>
         <View style={styles.modal}>
@@ -786,7 +789,7 @@ export function MatchCompleteOverlay({
     }
 
     // Pre-claim
-    const adCopy = isWin ? '▶ Watch Ad to Double Rewards' : '▶ Watch Ad to Bonus Rewards';
+    const adCopy = `▶ Watch Ad: ${isWin ? AD_SOLO_WIN_COINS : AD_SOLO_LOSS_COINS} Coins`;
     return (
       <View style={styles.backdrop}>
         <View style={styles.modal}>

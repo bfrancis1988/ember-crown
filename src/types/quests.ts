@@ -44,6 +44,10 @@ export type QuestProgress = {
   weekly_counters: Record<string, number>;
   weekly_streak_days: Record<string, boolean>;
   current_win_streak: number;
+
+  // Ad-paid daily quest swaps, counted per daily cycle (cycle_ms =
+  // daily_cycle_started_at in ms). A new day makes the old count void.
+  daily_swaps?: { cycle_ms: number; used: number };
   created_at: Timestamp;
   updated_at: Timestamp;
 };

@@ -24,6 +24,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { BANNERS, type BannerId, type Rarity } from '../../lib/banners';
 import { useWalletAndCanSummon } from '../../hooks/useWalletAndCanSummon';
 import { BannerCard } from '../summon/BannerCard';
+import { FreeSummonCard } from '../summon/FreeSummonCard';
+import { AD_OUTCOME_COPY, showRewardedAd } from '../../lib/admob';
 import {
   SummonResultModal,
   type SummonResult,
@@ -35,9 +37,13 @@ import { resetAllSummonSkipState } from '../summon/summonSkipStorage';
 import { SummonPending } from '../summon/SummonPending';
 import { BANNER_DOOR, DOORS, RARITY_DOOR } from '../summon/summonArt';
 import { Image as ExpoImage } from 'expo-image';
-import { summonErrorCopy } from '../../lib/summonErrors';
+import {
+  freeSummonErrorCopy,
+  isRetryableSummonError,
+  summonErrorCopy,
+} from '../../lib/summonErrors';
 
-type SummonInput = { bannerId: BannerId };
+type SummonInput = { bannerId: BannerId; via_ad?: boolean };
 
 // Dec 2026 screen review: the full summon sequence now plays on every pull.
 //   tap → 'forming'   neutral crystal while the server picks the card
@@ -57,17 +63,48 @@ export function SummonTab() {
   const [lastResultCard, setLastResultCard] = useState<CardLibraryEntry | null>(null);
   const [lastBannerId, setLastBannerId] = useState<BannerId | null>(null);
 
-  async function handlePull(bannerId: BannerId) {
+  // Free summon for an ad (every 4 hours). adCredit = ad watched, summon not
+  // delivered yet, so a dropped connection doesn't cost a second ad.
+  const [isWatchingAd, setIsWatchingAd] = useState(false);
+  const [adCredit, setAdCredit] = useState(false);
+  const [adMessage, setAdMessage] = useState<string | null>(null);
+  const [lastPullWasFree, setLastPullWasFree] = useState(false);
+
+  async function handleFreeSummon() {
+    if (isPulling || isWatchingAd) return;
+    setAdMessage(null);
+    if (!adCredit) {
+      setIsWatchingAd(true);
+      const outcome = await showRewardedAd('free_summon');
+      if (outcome !== 'earned') {
+        setIsWatchingAd(false);
+        setAdMessage(AD_OUTCOME_COPY[outcome]);
+        return;
+      }
+      setAdCredit(true);
+      // Let the ad screen finish closing before the summon modal opens.
+      await new Promise((r) => setTimeout(r, 350));
+      setIsWatchingAd(false);
+    }
+    await handlePull('common', true);
+  }
+
+  async function handlePull(bannerId: BannerId, viaAd = false) {
     if (isPulling) return;
     const banner = BANNERS.find((b) => b.id === bannerId);
     setIsPulling(bannerId);
     setLastBannerId(bannerId);
+    setLastPullWasFree(viaAd);
     setLastResult(null);
     setLastResultCard(null);
     setStage('forming');
     try {
       const fn = httpsCallable<SummonInput, SummonResult>(functions, 'summonCard');
-      const result = (await fn({ bannerId })).data;
+      const result = (await fn(viaAd ? { bannerId, via_ad: true } : { bannerId })).data;
+      if (viaAd) {
+        setAdCredit(false);
+        void Analytics.adReward('free_summon');
+      }
       const cardSnap = await getDoc(doc(db, 'card_library', result.card_id));
       const cardData = cardSnap.exists() ? (cardSnap.data() as CardLibraryEntry) : null;
       if (user) {
@@ -80,7 +117,10 @@ export function SummonTab() {
       setStage('cracking');
     } catch (err) {
       setStage('idle');
-      const copy = summonErrorCopy(err, banner?.currency ?? 'coins');
+      if (viaAd && !isRetryableSummonError(err)) setAdCredit(false);
+      const copy = viaAd
+        ? freeSummonErrorCopy(err)
+        : summonErrorCopy(err, banner?.currency ?? 'coins');
       // Let the summon modal finish closing first: an alert raised while a
       // modal is dismissing can be dropped on iOS.
       setTimeout(() => Alert.alert(copy.title, copy.message), 350);
@@ -109,12 +149,23 @@ export function SummonTab() {
         showsVerticalScrollIndicator={false}
       >
         {__DEV__ && <DevCrystalTestStrip />}
+        <FreeSummonCard
+          lastFreeSummonAt={wallet?.last_free_summon_at ?? null}
+          hasCredit={adCredit}
+          isBusy={isWatchingAd}
+          disabled={!wallet || isPulling !== null}
+          message={adMessage}
+          onPress={handleFreeSummon}
+        />
+
         {BANNERS.map((banner) => (
           <View key={banner.id} style={styles.bannerWrap}>
             <BannerCard
               banner={banner}
               canAfford={canSummon[banner.id]}
-              onPress={() => handlePull(banner.id)}
+              onPress={() => {
+                if (!isWatchingAd) void handlePull(banner.id);
+              }}
               isPulling={isPulling === banner.id}
               affordCount={
                 wallet ? Math.floor((wallet[banner.currency] ?? 0) / banner.cost) : undefined
@@ -142,7 +193,7 @@ export function SummonTab() {
             instantReveal
             embedded
             onClose={closeResult}
-            onPullAgain={handlePullAgain}
+            onPullAgain={lastPullWasFree ? undefined : handlePullAgain}
             canPullAgain={canPullAgain && !isPulling}
           />
         ) : (

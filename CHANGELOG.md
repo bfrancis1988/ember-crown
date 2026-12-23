@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.4.1 — unreleased
+
+### Better ad rewards (Brad, Dec 23, 2026)
+
+- Free Common Summon: watch an ad, one every 4 hours (Forge, Summon tab).
+- Swap a daily quest: watch an ad to replace an unfinished daily, up to 3
+  a day (Quests screen).
+- Solo, Battle Mode and event-boss matches with an ad pay 130 coins for a
+  win (was 97) and 40 for a loss (was 7). The buttons now show the amount.
+  The old "Double Rewards" button paid 1.5x.
+- Campaign ad rewards are unchanged; the win button now says +50%.
+- If the connection drops after an ad, the free summon or swap can be
+  retried without watching another one.
+- Failed ads are logged to Analytics as `ad_failed` with AdMob's reason.
+
+### Notes
+
+- Deploy functions first: new `swapDailyQuest`, changed `summonCard` and
+  `claimMatchRewardsWithAd`. The app buttons depend on them.
+- All ad numbers are in functions/src/lib/adRewards.ts, mirrored in
+  src/lib/adRewards.ts (a test checks they match).
+
 ## v1.4.0 — unreleased
 
 ### New features

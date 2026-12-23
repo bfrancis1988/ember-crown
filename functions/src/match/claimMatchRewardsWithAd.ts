@@ -3,8 +3,8 @@
 // claimMatchRewards (solo no-ad) nor recordCampaignWin (campaign no-ad) — those
 // stay for the no-ad path. Discriminates on session.mode and applies the bonus
 // formula:
-//   Solo / battle_mode win  + ad: floor(SOLO_WIN_COIN_BASELINE * 1.5)
-//   Solo / battle_mode loss + ad: floor(MATCH_REWARD_COINS_LOSS * 1.5)
+//   Solo / battle_mode / event_boss win  + ad: AD_SOLO_WIN_COINS (130)
+//   Solo / battle_mode / event_boss loss + ad: AD_SOLO_LOSS_COINS (40)
 //   Campaign win  + ad: floor(base * 1.5) for coins/shards; keys unchanged (no ad bonus)
 //   Campaign loss + ad: floor(firstWin * 0.5) for coins/shards, no keys, no progression
 // Tutorial mode is rejected — completeTutorial keeps its 100c+1s+1k reward and
@@ -13,6 +13,9 @@
 // Update 1.0.5: ad win multiplier reduced 2× → 1.5×; key ad bonus removed
 // entirely on campaign first-clear; solo loss base switched from win-baseline
 // to the no-ad loss constant.
+//
+// Release 1.4.1: solo wins pay a true double (130) and losses 40 (Brad,
+// Dec 23, 2026). All numbers live in lib/adRewards.ts. Campaign unchanged.
 //
 // One ad per match: the new ad_reward_claimed flag plus player_a_claimed both
 // gate further claims. The successful path sets both flags atomically with the
@@ -26,10 +29,11 @@ import { logger } from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import {
-  MATCH_REWARD_COINS_MIN,
-  MATCH_REWARD_COINS_MAX,
-  MATCH_REWARD_COINS_LOSS,
-} from '../lib/matchConstants';
+  AD_CAMPAIGN_LOSS_MULTIPLIER,
+  AD_CAMPAIGN_WIN_MULTIPLIER,
+  AD_SOLO_LOSS_COINS,
+  AD_SOLO_WIN_COINS,
+} from '../lib/adRewards';
 import type { MatchSession } from '../types/match';
 import type { CampaignStage } from '../types/campaign';
 import { settleInTx, countCardsLost, pickPlayerACounters } from '../quests/questSettlement';
@@ -50,15 +54,6 @@ type ClaimWithAdResult = {
   factions_unlocked: string[];
   wallet_after: { coins: number; shards: number; keys: number; dust: number };
 };
-
-// Fixed midpoint of the random no-ad solo win range used by claimMatchRewards.
-// Deterministic so the ad-bonus value is predictable to the player.
-const SOLO_WIN_COIN_BASELINE = Math.floor(
-  (MATCH_REWARD_COINS_MIN + MATCH_REWARD_COINS_MAX) / 2,
-);
-
-const AD_WIN_MULTIPLIER = 1.5;
-const AD_LOSS_MULTIPLIER = 0.5;
 
 export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWithAdResult>>(
   { region: 'us-central1' },
@@ -133,11 +128,8 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
       const profileRef = db.collection('player_profiles').doc(uid);
 
       if (session.mode === 'solo' || session.mode === 'battle_mode' || session.mode === 'event_boss') {
-        // Phase 9.4.5C: Battle Mode reuses the solo reward baseline. No
-        // campaign progression, no faction unlocks — just the same coin
-        // baseline that solo matches pay.
-        baseCoins = SOLO_WIN_COIN_BASELINE;
-        baseShards = 0;
+        // Phase 9.4.5C: Battle Mode pays the same as solo. Flat amounts,
+        // applied below; no campaign progression, no faction unlocks.
       } else if (session.mode === 'campaign') {
         if (!session.stage_id) {
           throw new HttpsError('internal', 'Campaign match missing stage_id.');
@@ -241,24 +233,24 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
 
       if (isWin) {
         if (session.mode === 'solo' || session.mode === 'battle_mode' || session.mode === 'event_boss') {
-          coinsEarned = Math.floor(SOLO_WIN_COIN_BASELINE * AD_WIN_MULTIPLIER);
-          shardsEarned = Math.floor(baseShards * AD_WIN_MULTIPLIER);
+          coinsEarned = AD_SOLO_WIN_COINS;
+          shardsEarned = 0;
           keysEarned = 0;
         } else {
           // Campaign win (first-clear or replay)
-          coinsEarned = Math.floor(baseCoins * AD_WIN_MULTIPLIER);
-          shardsEarned = Math.floor(baseShards * AD_WIN_MULTIPLIER);
+          coinsEarned = Math.floor(baseCoins * AD_CAMPAIGN_WIN_MULTIPLIER);
+          shardsEarned = Math.floor(baseShards * AD_CAMPAIGN_WIN_MULTIPLIER);
           keysEarned = baseKeys;
         }
       } else {
         if (session.mode === 'solo' || session.mode === 'battle_mode' || session.mode === 'event_boss') {
-          coinsEarned = Math.floor(MATCH_REWARD_COINS_LOSS * AD_WIN_MULTIPLIER);
+          coinsEarned = AD_SOLO_LOSS_COINS;
           shardsEarned = 0;
           keysEarned = 0;
         } else {
           // Campaign loss + ad: 50% of first-win amount; no keys, no progression.
-          coinsEarned = Math.floor(baseCoins * AD_LOSS_MULTIPLIER);
-          shardsEarned = Math.floor(baseShards * AD_LOSS_MULTIPLIER);
+          coinsEarned = Math.floor(baseCoins * AD_CAMPAIGN_LOSS_MULTIPLIER);
+          shardsEarned = Math.floor(baseShards * AD_CAMPAIGN_LOSS_MULTIPLIER);
           keysEarned = 0;
         }
       }
@@ -335,8 +327,6 @@ export const claimMatchRewardsWithAd = onCall<ClaimWithAdInput, Promise<ClaimWit
         shards_earned: shardsEarned,
         keys_earned: keysEarned,
         factions_unlocked: factionsToUnlock,
-        ad_win_multiplier: AD_WIN_MULTIPLIER,
-        ad_loss_multiplier: AD_LOSS_MULTIPLIER,
       });
 
       return {

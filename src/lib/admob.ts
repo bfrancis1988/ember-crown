@@ -12,6 +12,7 @@ import mobileAds, {
   TestIds,
 } from 'react-native-google-mobile-ads';
 import { Platform } from 'react-native';
+import { Analytics } from './analytics';
 
 const PROD_REWARDED_ANDROID = 'ca-app-pub-4913659728698968/1794730331';
 const PROD_REWARDED_IOS = 'ca-app-pub-4913659728698968/8168566998';
@@ -41,51 +42,77 @@ export async function initAdMob(): Promise<void> {
   initialized = true;
 }
 
+export type AdOutcome =
+  | 'earned' // watched to the end
+  | 'dismissed' // closed early
+  | 'unavailable'; // no ad to show, no connection, or it never loaded
+
+export const AD_OUTCOME_COPY: Record<Exclude<AdOutcome, 'earned'>, string> = {
+  dismissed: 'The ad was closed early, so there was no reward. Try again?',
+  unavailable: 'No ad is available right now. Please try again in a little while.',
+};
+
+// Give up on an ad that never loads, so a button can't spin forever.
+const LOAD_TIMEOUT_MS = 20_000;
+
+function reasonOf(err: unknown): string {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    return String((err as { code: unknown }).code);
+  }
+  return 'unknown';
+}
+
 /**
- * Loads and shows a rewarded ad. Resolves true if the user earned the reward,
- * false if the ad failed to load or was dismissed before reward. Never throws.
+ * Loads and shows a rewarded ad. Never throws. Failures are logged to
+ * Analytics as 'ad_failed' with AdMob's reason, so a silent ad outage shows up.
  */
-export async function showRewardedAd(): Promise<boolean> {
-  await initAdMob();
+export async function showRewardedAd(placement: string): Promise<AdOutcome> {
+  try {
+    await initAdMob();
+  } catch (err: unknown) {
+    void Analytics.adFailed(placement, `init:${reasonOf(err)}`);
+    return 'unavailable';
+  }
 
   return new Promise((resolve) => {
     const ad = RewardedAd.createForAdRequest(REWARDED_AD_UNIT_ID, AD_REQUEST_OPTIONS);
 
     let earned = false;
     let resolved = false;
+    const subs: (() => void)[] = [];
 
-    const subs: Array<() => void> = [];
-    const cleanup = () => {
+    const finish = (outcome: AdOutcome) => {
+      if (resolved) return;
+      resolved = true;
+      clearTimeout(loadTimer);
       for (const unsub of subs) {
         try { unsub(); } catch { /* ignore */ }
       }
+      resolve(outcome);
+    };
+    const fail = (reason: string) => {
+      if (resolved) return;
+      void Analytics.adFailed(placement, reason);
+      finish('unavailable');
     };
 
-    const safeResolve = (result: boolean) => {
-      if (resolved) return;
-      resolved = true;
-      cleanup();
-      resolve(result);
-    };
+    const loadTimer = setTimeout(() => fail('load-timeout'), LOAD_TIMEOUT_MS);
 
     subs.push(
       ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
-        ad.show().catch(() => safeResolve(false));
+        clearTimeout(loadTimer);
+        ad.show().catch((err: unknown) => fail(`show:${reasonOf(err)}`));
       }),
-    );
-    subs.push(
-      ad.addAdEventListener(AdEventType.ERROR, () => {
-        safeResolve(false);
+      ad.addAdEventListener(AdEventType.ERROR, (err: unknown) => {
+        // An error after the reward was earned must not cost the player it.
+        if (earned) finish('earned');
+        else fail(reasonOf(err));
       }),
-    );
-    subs.push(
       ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
         earned = true;
       }),
-    );
-    subs.push(
       ad.addAdEventListener(AdEventType.CLOSED, () => {
-        safeResolve(earned);
+        finish(earned ? 'earned' : 'dismissed');
       }),
     );
 

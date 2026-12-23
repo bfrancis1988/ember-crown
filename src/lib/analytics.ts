@@ -66,6 +66,13 @@ export const Analytics = {
   adWatched: (placement: 'win' | 'loss', mode: string) =>
     safeLog('ad_watched', { placement, mode }),
 
+  adReward: (reward: 'free_summon' | 'quest_swap') =>
+    safeLog('ad_reward', { reward }),
+
+  // Why an ad didn't pay out. 'reason' is AdMob's code, e.g. no-fill.
+  adFailed: (placement: string, reason: string) =>
+    safeLog('ad_failed', { placement, reason }),
+
   iapAttempted: (sku: string) =>
     safeLog('iap_attempted', { sku }),
 };

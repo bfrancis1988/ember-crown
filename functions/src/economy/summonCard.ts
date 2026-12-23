@@ -5,13 +5,17 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { BANNERS, MAX_COPIES_PER_CARD, DUPLICATE_DUST_VALUES } from '../lib/banners';
 import type { BannerId, Rarity } from '../lib/banners';
 import { applySoloUnlocks, prepareSoloUnlocks } from '../lib/factionUnlockHelpers';
 import { settleInTx } from '../quests/questSettlement';
+import { FREE_SUMMON_GRACE_MS, freeSummonWaitMs } from '../lib/adRewards';
 
-type SummonInput = { bannerId: BannerId };
+// via_ad: one free Common Summon after a rewarded ad, once per cooldown. The
+// last use is kept on the wallet doc (last_free_summon_at), which only the
+// server can write.
+type SummonInput = { bannerId: BannerId; via_ad?: boolean };
 
 type SummonResult = {
   success: true;
@@ -32,11 +36,16 @@ export const summonCard = onCall<SummonInput, Promise<SummonResult>>(
     }
     const uid = request.auth.uid;
     const { bannerId } = request.data;
+    const viaAd = request.data.via_ad === true;
 
     const banner = BANNERS.find((b) => b.id === bannerId);
     if (!banner) {
       throw new HttpsError('invalid-argument', `Unknown banner: ${bannerId}`);
     }
+    if (viaAd && banner.id !== 'common') {
+      throw new HttpsError('invalid-argument', 'Only the Common Summon is free with an ad.');
+    }
+    const cost = viaAd ? 0 : banner.cost;
 
     const db = admin.firestore();
 
@@ -91,11 +100,19 @@ export const summonCard = onCall<SummonInput, Promise<SummonResult>>(
       }
       const wallet = walletSnap.data()!;
 
+      if (viaAd) {
+        const last = wallet.last_free_summon_at;
+        const lastMs = last instanceof Timestamp ? last.toMillis() : null;
+        if (freeSummonWaitMs(lastMs, Date.now()) > FREE_SUMMON_GRACE_MS) {
+          throw new HttpsError('failed-precondition', 'The free summon is not ready yet.');
+        }
+      }
+
       const balance = wallet[banner.currency] ?? 0;
-      if (balance < banner.cost) {
+      if (balance < cost) {
         throw new HttpsError(
           'failed-precondition',
-          `Insufficient ${banner.currency}: ${balance} < ${banner.cost}`
+          `Insufficient ${banner.currency}: ${balance} < ${cost}`
         );
       }
 
@@ -118,13 +135,14 @@ export const summonCard = onCall<SummonInput, Promise<SummonResult>>(
       const walletUpdates: Record<string, FieldValue | number> = {
         updated_at: FieldValue.serverTimestamp(),
       };
-      walletUpdates[banner.currency] = FieldValue.increment(-banner.cost);
+      walletUpdates[banner.currency] = FieldValue.increment(-cost);
+      if (viaAd) walletUpdates.last_free_summon_at = FieldValue.serverTimestamp();
 
       let dustGained = 0;
       if (convertedToDust) {
         dustGained = DUPLICATE_DUST_VALUES[rarity];
         if (banner.currency === 'dust') {
-          walletUpdates.dust = FieldValue.increment(dustGained - banner.cost);
+          walletUpdates.dust = FieldValue.increment(dustGained - cost);
         } else {
           walletUpdates.dust = FieldValue.increment(dustGained);
         }
@@ -180,18 +198,19 @@ export const summonCard = onCall<SummonInput, Promise<SummonResult>>(
       }
 
       const walletAfter = {
-        coins: (wallet.coins ?? 0) + (banner.currency === 'coins' ? -banner.cost : 0),
-        shards: (wallet.shards ?? 0) + (banner.currency === 'shards' ? -banner.cost : 0),
-        keys: (wallet.keys ?? 0) + (banner.currency === 'keys' ? -banner.cost : 0),
+        coins: (wallet.coins ?? 0) + (banner.currency === 'coins' ? -cost : 0),
+        shards: (wallet.shards ?? 0) + (banner.currency === 'shards' ? -cost : 0),
+        keys: (wallet.keys ?? 0) + (banner.currency === 'keys' ? -cost : 0),
         dust:
           (wallet.dust ?? 0) +
-          (banner.currency === 'dust' ? -banner.cost : 0) +
+          (banner.currency === 'dust' ? -cost : 0) +
           dustGained,
       };
 
       logger.info('Summon complete', {
         uid,
         banner_id: bannerId,
+        via_ad: viaAd,
         rolled_card: cardId,
         rolled_rarity: rarity,
         converted_to_dust: convertedToDust,

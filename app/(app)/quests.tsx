@@ -24,8 +24,14 @@ import { QuestCard } from '../../src/components/quests/QuestCard';
 import { CycleCountdown } from '../../src/components/quests/CycleCountdown';
 import { isQuestComplete } from '../../src/types/quests';
 import type { AssignedQuest } from '../../src/types/quests';
+import { AD_OUTCOME_COPY, showRewardedAd } from '../../src/lib/admob';
+import { questSwapsLeft } from '../../src/lib/adRewards';
+import { Analytics } from '../../src/lib/analytics';
 
 type ClaimQuestInput = { period: 'daily' | 'weekly'; quest_id: string };
+type SwapQuestInput = { quest_id: string };
+type SwapQuestResult = { success: true; quest: AssignedQuest; swaps_left: number };
+
 type ClaimQuestResult = {
   success: true;
   coins_earned: number;
@@ -67,6 +73,60 @@ export default function QuestsScreen() {
       }
     },
     [claimingId],
+  );
+
+  // Watch an ad to trade an unfinished daily for a new one. swapCredit = the
+  // ad was watched but the swap failed, so the next try skips the ad.
+  const [swappingId, setSwappingId] = useState<string | null>(null);
+  const [swapCredit, setSwapCredit] = useState(false);
+
+  const runSwap = useCallback(
+    async (quest: AssignedQuest) => {
+      setSwappingId(quest.quest_id);
+      try {
+        if (!swapCredit) {
+          const outcome = await showRewardedAd('quest_swap');
+          if (outcome !== 'earned') {
+            Alert.alert('Quest not swapped', AD_OUTCOME_COPY[outcome]);
+            return;
+          }
+          setSwapCredit(true);
+        }
+        const fn = httpsCallable<SwapQuestInput, SwapQuestResult>(functions, 'swapDailyQuest');
+        const res = (await fn({ quest_id: quest.quest_id })).data;
+        setSwapCredit(false);
+        void Analytics.adReward('quest_swap');
+        Alert.alert('New quest', res.quest.title);
+      } catch {
+        Alert.alert(
+          "The swap didn't go through",
+          'Your ad still counts. Pull down to refresh, then try again.',
+        );
+      } finally {
+        setSwappingId(null);
+      }
+    },
+    [swapCredit],
+  );
+
+  const handleSwap = useCallback(
+    (quest: AssignedQuest) => {
+      if (swappingId || claimingId) return;
+      if (swapCredit) {
+        void runSwap(quest);
+        return;
+      }
+      Alert.alert(
+        'Swap this quest?',
+        `Watch a short ad to replace "${quest.title}" with a new quest.` +
+          (quest.progress > 0 ? ' Your progress on it will be lost.' : ''),
+        [
+          { text: 'Keep it', style: 'cancel' },
+          { text: 'Watch ad', onPress: () => void runSwap(quest) },
+        ],
+      );
+    },
+    [claimingId, runSwap, swapCredit, swappingId],
   );
 
   const handlePullRefresh = useCallback(async () => {
@@ -128,6 +188,11 @@ export default function QuestsScreen() {
     );
   }
 
+  const swapsLeft = questSwapsLeft(
+    progress.daily_swaps,
+    progress.daily_cycle_started_at.toMillis(),
+  );
+
   const allDailiesClaimed =
     progress.daily_quests.length > 0 &&
     progress.daily_quests.every((q) => q.claimed);
@@ -169,8 +234,18 @@ export default function QuestsScreen() {
               quest={q}
               onClaim={() => handleClaim('daily', q)}
               isClaiming={claimingId === q.quest_id}
+              onSwap={swapsLeft > 0 ? () => handleSwap(q) : undefined}
+              isSwapping={swappingId === q.quest_id}
             />
           ))
+        )}
+
+        {!allDailiesDoneNotClaimed && (
+          <Text style={styles.subtleHint}>
+            {swapsLeft > 0
+              ? `Don't like a quest? Watch an ad to swap it (${swapsLeft} left today).`
+              : 'No quest swaps left today.'}
+          </Text>
         )}
 
         {!allDailiesClaimed && allDailiesDoneNotClaimed && (

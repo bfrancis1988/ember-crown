@@ -31,6 +31,7 @@ export { findBattleOpponent } from './match/findBattleOpponent';
 export { updateBossRewards } from './migrations/updateBossRewards';
 export { assignQuests } from './quests/assignQuests';
 export { claimQuest } from './quests/claimQuest';
+export { swapDailyQuest } from './quests/swapDailyQuest';
 export { dailyQuestReset } from './quests/dailyQuestReset';
 export { weeklyQuestReset } from './quests/weeklyQuestReset';
 export { syncEventState } from './events/syncEventState';
