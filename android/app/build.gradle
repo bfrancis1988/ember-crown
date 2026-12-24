@@ -183,3 +183,28 @@ dependencies {
 
 apply plugin: 'com.google.gms.google-services'
 apply plugin: 'com.google.firebase.crashlytics'
+
+// Stop release builds that carry the wrong AdMob app ID. AndroidManifest.xml is
+// not in git and `expo prebuild` can put Google's sample ID back, which means
+// real players get no ads (this happened before 1.4.1). app.json holds the
+// right ID.
+def checkAdMobAppId = tasks.register('checkAdMobAppId') {
+    def manifestFile = file('src/main/AndroidManifest.xml')
+    def appConfigFile = file('../../app.json')
+    doLast {
+        def plugins = new groovy.json.JsonSlurper().parse(appConfigFile).expo.plugins
+        def adsPlugin = plugins.find { it instanceof List && it[0] == 'react-native-google-mobile-ads' }
+        def expected = adsPlugin ? adsPlugin[1].androidAppId : null
+        if (!expected) {
+            throw new GradleException('No AdMob androidAppId found in app.json.')
+        }
+        if (!manifestFile.getText('UTF-8').contains("\"${expected}\"")) {
+            throw new GradleException("AndroidManifest.xml does not have your AdMob app ID (${expected}). Fix com.google.android.gms.ads.APPLICATION_ID in android/app/src/main/AndroidManifest.xml, then build again.")
+        }
+    }
+}
+tasks.configureEach { task ->
+    if (task.name == 'preReleaseBuild') {
+        task.dependsOn(checkAdMobAppId)
+    }
+}
