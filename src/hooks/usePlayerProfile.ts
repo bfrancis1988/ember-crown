@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../lib/firebase';
+import { isAccountDeletionInProgress } from '../lib/accountDeletion';
 import type { PlayerProfile } from '../types/player';
 
 type UsePlayerProfileResult = {
@@ -42,6 +43,8 @@ export function usePlayerProfile(): UsePlayerProfileResult {
       profileRef,
       async (snapshot) => {
         if (!snapshot.exists()) {
+          // The account is being deleted: don't recreate its profile.
+          if (isAccountDeletionInProgress()) return;
           if (creatingRef.current) return;
           creatingRef.current = true;
           try {

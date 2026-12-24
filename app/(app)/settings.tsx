@@ -22,15 +22,16 @@ import {
   Switch,
   Modal,
   Linking,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { Eye, EyeOff } from 'lucide-react-native';
-import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { usePlayerProfile } from '../../src/hooks/usePlayerProfile';
 import { functions } from '../../src/lib/firebase';
+import { deleteConfirmMethod, setAccountDeletionInProgress } from '../../src/lib/accountDeletion';
 
 const PRIVACY_URL =
   'https://app.termly.io/policy-viewer/policy.html?policyUUID=ed4990b7-7970-4b17-992d-ad4514360130';
@@ -39,7 +40,7 @@ const TERMS_URL =
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, signOut, reauthenticate } = useAuth();
   const { profile, isLoading, updateProfile } = usePlayerProfile();
 
   const [usernameModalOpen, setUsernameModalOpen] = useState(false);
@@ -52,6 +53,10 @@ export default function SettingsScreen() {
   const [deletePasswordVisible, setDeletePasswordVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteMethod = deleteConfirmMethod(
+    user?.providerData.map((p) => p.providerId) ?? [],
+    Platform.OS,
+  );
   const lastSeenUsernameRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
@@ -133,47 +138,61 @@ export default function SettingsScreen() {
   };
 
   const handleConfirmDelete = async () => {
-    if (!user || !user.email) {
+    if (!user) {
       setDeleteError('No signed-in user.');
       return;
     }
-    if (!deletePassword) {
+    if (deleteMethod === 'password' && !deletePassword) {
       setDeleteError('Enter your password to confirm.');
+      return;
+    }
+    if (deleteMethod === 'typed' && deletePassword.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError('Type DELETE to confirm.');
       return;
     }
     setIsDeleting(true);
     setDeleteError(null);
     try {
-      // Reauthenticate first — required by Firebase Auth for sensitive ops.
-      const credential = EmailAuthProvider.credential(user.email, deletePassword);
-      await reauthenticateWithCredential(user, credential);
+      // Confirm identity first. Guests have no sign-in to repeat.
+      if (deleteMethod !== 'typed') {
+        const { cancelled } = await reauthenticate(deleteMethod, deletePassword);
+        if (cancelled) return;
+      }
+      // Stops usePlayerProfile recreating the profile while it's deleted.
+      setAccountDeletionInProgress(true);
       // Cloud Function: deletes Firestore data + auth user.
       const fn = httpsCallable<Record<string, never>, { success: true }>(
         functions,
         'deleteUserAccount',
+        { timeout: 130_000 },
       );
       await fn({});
 
-      // Sign out so the deleted UID can't trigger the auto-create profile hook.
       try {
         await signOut();
-      } catch (err) {
+      } catch (err: unknown) {
         console.warn('Post-delete sign-out failed:', err);
         // Non-blocking — auth user is already deleted server-side.
       }
 
       setDeleteModalOpen(false);
       router.replace('/login');
-    } catch (err: any) {
-      const code = err?.code as string | undefined;
-      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
-        setDeleteError('Incorrect password.');
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : undefined;
+      if (code === 'auth/user-mismatch') {
+        setDeleteError('That is a different account. Choose the one you play with.');
+      } else if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setDeleteError(
+          deleteMethod === 'password' ? 'Incorrect password.' : 'Could not confirm your sign-in. Try again.',
+        );
       } else if (code === 'auth/too-many-requests') {
         setDeleteError('Too many attempts. Try again later.');
       } else {
-        setDeleteError(err?.message ?? 'Could not delete account.');
+        setDeleteError(err instanceof Error ? err.message : 'Could not delete account.');
       }
     } finally {
+      setAccountDeletionInProgress(false);
       setIsDeleting(false);
     }
   };
@@ -321,34 +340,58 @@ export default function SettingsScreen() {
               This permanently deletes your account, decks, cards, and progress.
               This cannot be undone.
             </Text>
-            <Text style={styles.modalLabel}>Re-enter your password to confirm:</Text>
-            <View style={styles.modalPasswordRow}>
-              <TextInput
-                style={[styles.modalInput, styles.modalPasswordInput]}
-                value={deletePassword}
-                onChangeText={setDeletePassword}
-                placeholder="Password"
-                placeholderTextColor="#888"
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry={!deletePasswordVisible}
-                editable={!isDeleting}
-              />
-              <TouchableOpacity
-                onPress={() => setDeletePasswordVisible((v) => !v)}
-                style={styles.modalPasswordToggle}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                disabled={isDeleting}
-                accessibilityRole="button"
-                accessibilityLabel={deletePasswordVisible ? 'Hide password' : 'Show password'}
-              >
-                {deletePasswordVisible ? (
-                  <EyeOff size={18} color="#bbb" />
-                ) : (
-                  <Eye size={18} color="#bbb" />
-                )}
-              </TouchableOpacity>
-            </View>
+            {deleteMethod === 'password' && (
+              <>
+                <Text style={styles.modalLabel}>Re-enter your password to confirm:</Text>
+                <View style={styles.modalPasswordRow}>
+                  <TextInput
+                    style={[styles.modalInput, styles.modalPasswordInput]}
+                    value={deletePassword}
+                    onChangeText={setDeletePassword}
+                    placeholder="Password"
+                    placeholderTextColor="#888"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry={!deletePasswordVisible}
+                    editable={!isDeleting}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setDeletePasswordVisible((v) => !v)}
+                    style={styles.modalPasswordToggle}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    disabled={isDeleting}
+                    accessibilityRole="button"
+                    accessibilityLabel={deletePasswordVisible ? 'Hide password' : 'Show password'}
+                  >
+                    {deletePasswordVisible ? (
+                      <EyeOff size={18} color="#bbb" />
+                    ) : (
+                      <Eye size={18} color="#bbb" />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+            {deleteMethod === 'typed' && (
+              <>
+                <Text style={styles.modalLabel}>Type DELETE to confirm:</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={deletePassword}
+                  onChangeText={setDeletePassword}
+                  placeholder="DELETE"
+                  placeholderTextColor="#888"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  editable={!isDeleting}
+                />
+              </>
+            )}
+            {(deleteMethod === 'google' || deleteMethod === 'apple') && (
+              <Text style={styles.modalLabel}>
+                Next, sign in with {deleteMethod === 'google' ? 'Google' : 'Apple'} again to confirm.
+              </Text>
+            )}
             {deleteError && <Text style={styles.modalError}>{deleteError}</Text>}
             <View style={styles.modalActions}>
               <TouchableOpacity

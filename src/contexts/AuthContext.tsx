@@ -14,6 +14,7 @@ import {
   OAuthProvider,
   linkWithCredential,
   signInWithCredential,
+  reauthenticateWithCredential,
   getAdditionalUserInfo,
   AuthCredential,
   signOut as firebaseSignOut,
@@ -36,6 +37,10 @@ type AuthContextValue = {
   upgradeAnonymousWithGoogle: () => Promise<{ cancelled: boolean }>;
   upgradeAnonymousWithApple: () => Promise<{ cancelled: boolean }>;
   upgradeAnonymousAccount: (email: string, password: string) => Promise<void>;
+  reauthenticate: (
+    method: 'password' | 'google' | 'apple',
+    password?: string,
+  ) => Promise<{ cancelled: boolean }>;
   signOut: () => Promise<void>;
 };
 
@@ -207,6 +212,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await linkWithCredential(currentUser, credential);
   };
 
+  // Confirms the current player's identity again before a sensitive action
+  // (account deletion). Throws auth/user-mismatch if they pick a different
+  // Google or Apple account, for the caller to map to a UI message.
+  const reauthenticate = async (
+    method: 'password' | 'google' | 'apple',
+    password?: string,
+  ): Promise<{ cancelled: boolean }> => {
+    const currentUser: User | null = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('No signed-in user.');
+    }
+    let credential: AuthCredential | null;
+    if (method === 'password') {
+      if (!currentUser.email) throw new Error('This account has no email.');
+      credential = EmailAuthProvider.credential(currentUser.email, password ?? '');
+    } else {
+      credential = method === 'google' ? await getGoogleCredential() : await getAppleCredential();
+    }
+    if (!credential) return { cancelled: true };
+    await reauthenticateWithCredential(currentUser, credential);
+    return { cancelled: false };
+  };
+
   const signOut = async () => {
     await firebaseSignOut(auth);
   };
@@ -223,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     upgradeAnonymousWithGoogle,
     upgradeAnonymousWithApple,
     upgradeAnonymousAccount,
+    reauthenticate,
     signOut,
   };
 
