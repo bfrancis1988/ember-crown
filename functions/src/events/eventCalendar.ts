@@ -4,6 +4,9 @@
 
 import {
   DAILY_EVENTS,
+  DAILY_GOALS_PER_SET,
+  DAILY_POOL,
+  DAILY_SET_HOURS,
   EVENT_BOSSES,
   FACTIONS,
   SEASON_WEEKS,
@@ -42,7 +45,22 @@ export function dayKeyFromNumber(dayNumber: number): string {
   return new Date(dayNumber * DAY_MS).toISOString().slice(0, 10);
 }
 
+function localMinuteOfDay(now: Date, tz: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: isValidTimeZone(tz) ? tz : 'UTC',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type: string): number =>
+    Number(parts.find((p) => p.type === type)?.value ?? '0');
+  return get('hour') * 60 + get('minute');
+}
+
 export type EventCalendar = {
+  dayNumber: number;
+  dailySet: number; // 0..3: which 6-hour set of the local day
+  dailySetEndsMs: number;
   dayKey: string;
   weekday: number; // 0 = Monday … 6 = Sunday
   weekKey: string; // Monday of this week
@@ -58,7 +76,13 @@ export function calendarFor(now: Date, tz: string): EventCalendar {
   const weekIndex = Math.floor((monday - ANCHOR_MONDAY_DAY) / 7);
   const seasonIndex = Math.floor(weekIndex / SEASON_WEEKS);
   const weekInSeason = ((weekIndex % SEASON_WEEKS) + SEASON_WEEKS) % SEASON_WEEKS;
+  const setMinutes = DAILY_SET_HOURS * 60;
+  const minute = localMinuteOfDay(now, tz);
+  const minuteStartMs = Math.floor(now.getTime() / 60_000) * 60_000;
   return {
+    dayNumber: day,
+    dailySet: Math.floor(minute / setMinutes),
+    dailySetEndsMs: minuteStartMs + (setMinutes - (minute % setMinutes)) * 60_000,
     dayKey: dayKeyFromNumber(day),
     weekday,
     weekKey: dayKeyFromNumber(monday),
@@ -72,6 +96,34 @@ export function dailyEventFor(cal: EventCalendar): EventDef {
   return DAILY_EVENTS[cal.weekday];
 }
 
+// Small seeded generator: every player in a time zone gets the same set, and
+// re-reading a set never changes it.
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// The four goals of a set: the weekday's headline plus three from the pool, no
+// two of the same kind. An ad reset swaps in four others without the headline.
+export function dailySetFor(cal: EventCalendar, adReset: boolean): EventDef[] {
+  const headline = dailyEventFor(cal);
+  const pool = DAILY_POOL.filter((d) => d.metric !== headline.metric);
+  const rand = seeded(cal.dayNumber * 8 + cal.dailySet * 2 + (adReset ? 1 : 0));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return adReset
+    ? pool.slice(0, DAILY_GOALS_PER_SET)
+    : [headline, ...pool.slice(0, DAILY_GOALS_PER_SET - 1)];
+}
+
+// The weekly event 1.4.0 apps show this week (they know only one).
 export function weeklyEventFor(cal: EventCalendar): EventDef {
   return WEEKLY_EVENTS[cal.weekInSeason];
 }

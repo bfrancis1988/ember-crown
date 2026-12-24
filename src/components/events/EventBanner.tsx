@@ -1,4 +1,5 @@
-// Release 1.4.0 — Home banner for today's event and this week's event.
+// Release 1.4.0 — Home banner for the daily goals and weekly events: how many
+// are done, and the one closest to finishing.
 // Renders nothing while the event loops are switched off.
 //
 // Dec 2026 redesign: made to stand out (Brad: "it needs to stick out"). An
@@ -15,11 +16,18 @@ import { EventProgressBar } from './EventProgressBar';
 import { GameIcon } from '../common/GameIcon';
 import { EC, FONT } from '../../theme/ember';
 
-function SlotLine({ label, slot }: { label: string; slot: EventSlot }) {
+function SlotLine({ label, slots }: { label: string; slots: EventSlot[] }) {
+  if (slots.length === 0) return null;
+  const done = slots.filter((s) => s.done).length;
+  const open = slots.filter((s) => !s.done);
+  const slot = open.reduce(
+    (best, s) => (s.progress / s.target > best.progress / best.target ? s : best),
+    open[0] ?? slots[0],
+  );
   return (
     <View style={styles.slot}>
       <View style={styles.slotHeader}>
-        <Text style={styles.slotLabel}>{label}</Text>
+        <Text style={styles.slotLabel}>{`${label} · ${done} OF ${slots.length} DONE`}</Text>
         <Text style={[styles.slotCount, slot.done && styles.slotDone]}>
           {slot.done ? 'Done' : `${slot.progress}/${slot.target}`}
         </Text>
@@ -61,8 +69,8 @@ export function EventBanner() {
         </View>
       )}
 
-      {progress.daily && <SlotLine label="TODAY" slot={progress.daily} />}
-      {progress.weekly && <SlotLine label="THIS WEEK" slot={progress.weekly} />}
+      <SlotLine label="DAILY" slots={progress.dailies} />
+      <SlotLine label="WEEKLY" slots={progress.weeklies} />
 
       <View style={styles.cta}>
         <Text style={styles.ctaText}>Open Events</Text>

@@ -11,6 +11,7 @@
 import {
   applyActivity,
   emptyProgress,
+  resetDailies,
   rollover,
   sumPayouts,
   type EventActivity,
@@ -27,12 +28,16 @@ type Profile = {
   bossFightsPerDayOnBossWeek: number;
   bossWinRate: number;
   playsDaysPerWeek: number;
+  // Local hours the player opens the app. Matches are split across them, and
+  // each 6-hour block brings a new set of daily goals.
+  sessionHours: number[];
+  adReset: boolean; // uses the once-a-day ad reset
 };
 
 const PROFILES: Profile[] = [
-  { name: 'Light (3 matches a day, 5 days a week)', matchesPerDay: 3, winRate: 0.55, dailyQuestsDone: 2, weeklyQuestsDone: 1, summonsPerDay: 0.3, bossFightsPerDayOnBossWeek: 1, bossWinRate: 0.4, playsDaysPerWeek: 5 },
-  { name: 'Regular (8 a day, 6 days a week)', matchesPerDay: 8, winRate: 0.55, dailyQuestsDone: 3, weeklyQuestsDone: 2, summonsPerDay: 1, bossFightsPerDayOnBossWeek: 2, bossWinRate: 0.45, playsDaysPerWeek: 6 },
-  { name: 'Heavy (20 a day, every day)', matchesPerDay: 20, winRate: 0.6, dailyQuestsDone: 3, weeklyQuestsDone: 3, summonsPerDay: 2, bossFightsPerDayOnBossWeek: 3, bossWinRate: 0.5, playsDaysPerWeek: 7 },
+  { name: 'Light (3 matches a day, 5 days a week)', matchesPerDay: 3, winRate: 0.55, dailyQuestsDone: 2, weeklyQuestsDone: 1, summonsPerDay: 0.3, bossFightsPerDayOnBossWeek: 1, bossWinRate: 0.4, playsDaysPerWeek: 5, sessionHours: [20], adReset: false },
+  { name: 'Regular (8 a day, 6 days a week)', matchesPerDay: 8, winRate: 0.55, dailyQuestsDone: 3, weeklyQuestsDone: 2, summonsPerDay: 1, bossFightsPerDayOnBossWeek: 2, bossWinRate: 0.45, playsDaysPerWeek: 6, sessionHours: [12, 20], adReset: true },
+  { name: 'Heavy (20 a day, every day)', matchesPerDay: 20, winRate: 0.6, dailyQuestsDone: 3, weeklyQuestsDone: 3, summonsPerDay: 2, bossFightsPerDayOnBossWeek: 3, bossWinRate: 0.5, playsDaysPerWeek: 7, sessionHours: [7, 12, 17, 21], adReset: true },
 ];
 
 // Per match, on average: cards per lane, spells, commander uses.
@@ -51,7 +56,8 @@ function roll(expected: number): number {
 
 const ON: LiveConfig = { daily_loop: true, weekly_loop: true, special_event_id: null };
 const WEEKS = 52;
-const START = Date.UTC(2027, 0, 4, 12); // a Monday
+const START = Date.UTC(2027, 0, 4); // a Monday, midnight
+const HOUR = 3_600_000;
 
 type Totals = { coins: number; shards: number; keys: number };
 
@@ -64,8 +70,9 @@ function simulate(p: Profile): { base: Totals; events: Totals; weeklyDone: numbe
   const ctx = { config: ON, unlockedFactions: ['Vanguard Kingdoms'] };
 
   for (let day = 0; day < WEEKS * 7; day++) {
-    const now = new Date(START + day * 86_400_000);
+    let now = new Date(START + day * 86_400_000 + p.sessionHours[0] * HOUR);
     rollover(progress, now, ON);
+    let usedReset = false;
     const weekday = day % 7;
     if (weekday >= p.playsDaysPerWeek) continue;
 
@@ -76,9 +83,17 @@ function simulate(p: Profile): { base: Totals; events: Totals; weeklyDone: numbe
       base.keys += p.weeklyQuestsDone;
     }
 
-    const bossWeek = progress.weekly?.metric === 'boss_wins';
+    // The Gauntlet runs every week now; players fight until it's done.
+    const gauntlet = progress.weeklies.find((w) => w.metric === 'boss_wins');
+    const bossWeek = gauntlet !== undefined && !gauntlet.done;
     const fights = p.matchesPerDay + (bossWeek ? p.bossFightsPerDayOnBossWeek : 0);
     for (let m = 0; m < fights; m++) {
+      const session = Math.floor((m * p.sessionHours.length) / fights);
+      now = new Date(START + day * 86_400_000 + p.sessionHours[session] * HOUR);
+      rollover(progress, now, ON);
+      if (p.adReset && !usedReset && progress.dailies.every((d) => d.done)) {
+        usedReset = resetDailies(progress, now, ON);
+      }
       const isBoss = bossWeek && m >= p.matchesPerDay;
       const won = rand() < (isBoss ? p.bossWinRate : p.winRate);
       base.coins += won ? 50 + Math.floor(rand() * 31) : 5;
@@ -89,7 +104,7 @@ function simulate(p: Profile): { base: Totals; events: Totals; weeklyDone: numbe
       const a: EventActivity = {
         wins: won ? 1 : 0,
         // Featured faction matches half the time for a one-faction player.
-        winFaction: won ? (rand() < 0.5 ? progress.weekly?.featured_faction ?? null : 'Iron Pact') : null,
+        winFaction: won ? (rand() < 0.5 ? progress.weeklies[0]?.featured_faction ?? null : 'Iron Pact') : null,
         lanes: { melee: roll(PER_MATCH.melee), ranged: roll(PER_MATCH.ranged), siege: roll(PER_MATCH.siege) },
         spells: roll(PER_MATCH.spells),
         commanderUses: roll(PER_MATCH.commander),
@@ -133,7 +148,7 @@ console.log(`Event balance check — ${WEEKS} weeks, loops on, no holiday event\
 for (const p of PROFILES) {
   const r = simulate(p);
   console.log(p.name);
-  console.log(`  Weekly events finished: ${r.weeklyDone} of ${WEEKS}; season badges: ${r.seasons} of 13`);
+  console.log(`  Weekly events finished: ${r.weeklyDone} of ${WEEKS * 4}; season badges: ${r.seasons} of 13`);
   console.log(`  Per week          base     events   uplift`);
   console.log(`  Coins        ${perWeek(r.base.coins).padStart(9)} ${perWeek(r.events.coins).padStart(9)}   ${pct(r.events.coins, r.base.coins)}`);
   console.log(`  Shards       ${perWeek(r.base.shards).padStart(9)} ${perWeek(r.events.shards).padStart(9)}   ${pct(r.events.shards, r.base.shards)}`);

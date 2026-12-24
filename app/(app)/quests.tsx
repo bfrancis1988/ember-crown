@@ -21,6 +21,8 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../src/lib/firebase';
 import { useQuestProgress } from '../../src/hooks/useQuestProgress';
 import { QuestCard } from '../../src/components/quests/QuestCard';
+import { ScreenHeader } from '../../src/components/common/ScreenHeader';
+import { EC, FONT } from '../../src/theme/ember';
 import { CycleCountdown } from '../../src/components/quests/CycleCountdown';
 import { isQuestComplete } from '../../src/types/quests';
 import type { AssignedQuest } from '../../src/types/quests';
@@ -142,7 +144,7 @@ export default function QuestsScreen() {
   if (isLoading && !progress) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <TopBar onBack={() => router.back()} />
+        <ScreenHeader title="Quests" onBack={() => router.back()} />
         <View style={styles.center}>
           <ActivityIndicator color="#d4a04a" />
         </View>
@@ -154,7 +156,7 @@ export default function QuestsScreen() {
   if (error && !progress) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <TopBar onBack={() => router.back()} />
+        <ScreenHeader title="Quests" onBack={() => router.back()} />
         <View style={styles.center}>
           <Text style={styles.errorTitle}>Could not load quests</Text>
           <Text style={styles.errorBody}>{error}</Text>
@@ -174,7 +176,7 @@ export default function QuestsScreen() {
     // error covers failure). Render the same retry UI just in case.
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <TopBar onBack={() => router.back()} />
+        <ScreenHeader title="Quests" onBack={() => router.back()} />
         <View style={styles.center}>
           <Text style={styles.errorTitle}>No quest data</Text>
           <Pressable
@@ -202,7 +204,7 @@ export default function QuestsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <TopBar onBack={() => router.back()} />
+      <ScreenHeader title="Quests" onBack={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -273,42 +275,8 @@ export default function QuestsScreen() {
   );
 }
 
-function TopBar({ onBack }: { onBack: () => void }) {
-  return (
-    <View style={styles.topBar}>
-      <Pressable
-        style={styles.backButton}
-        onPress={onBack}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-      >
-        <Text style={styles.backText}>←</Text>
-      </Pressable>
-      <Text style={styles.title}>Quests</Text>
-      <View style={styles.topBarRightSpacer} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#222',
-  },
-  backButton: { paddingHorizontal: 8, paddingVertical: 4 },
-  backText: { color: '#ddd', fontSize: 22, fontWeight: '500' },
-  title: {
-    flex: 1,
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  topBarRightSpacer: { width: 40 },
   scroll: {
     paddingHorizontal: 16,
     paddingTop: 16,
@@ -320,12 +288,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     marginBottom: 10,
   },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
+  sectionTitle: { color: EC.goldSoft, fontFamily: FONT.displayHeavy, fontSize: 18 },
   center: {
     flex: 1,
     justifyContent: 'center',

@@ -36,7 +36,11 @@ export type EventDef = {
   metric: EventMetric;
   target: number;
   reward: EventReward;
+  marks: number; // Season Marks
 };
+
+// One step of the season reward track.
+export type SeasonTier = { marks: number; reward: EventReward };
 
 export type EventBossDef = {
   boss_id: string;
@@ -79,6 +83,7 @@ export type EventSlot = {
   progress: number;
   done: boolean;
   reward: EventReward;
+  marks: number;
   featured_faction: string | null;
   boss: { boss_id: string; name: string; faction: string; blurb: string } | null;
 };
@@ -90,6 +95,7 @@ export type RewardLogEntry = {
   coins: number;
   shards: number;
   keys: number;
+  marks?: number;
   at_ms: number;
 };
 
@@ -102,15 +108,27 @@ export type EventProgress = {
   time_zone_changed_ms: number;
 
   day_key: string; // local YYYY-MM-DD
+  // Release 1.4.1: four daily goals at a time, a new set every 6 hours.
+  daily_key: string; // "YYYY-MM-DD/0" .. "/3": which set the player holds
+  dailies: EventSlot[];
+  daily_resets_at_ms: number; // when the next set arrives
+  daily_ad_reset_day: string; // local day the ad reset was last used
+  // One of `dailies`, for 1.4.0 apps that only know a single daily event.
   daily: EventSlot | null;
 
   week_key: string; // local YYYY-MM-DD of that week's Monday
+  weeklies: EventSlot[]; // Release 1.4.1: all four weekly events, all week
+  // One of `weeklies`, for 1.4.0 apps.
   weekly: EventSlot | null;
   weekly_lanes: Record<LaneKey, number>; // lane_each counting
 
   season_index: number;
-  season_week_keys: string[]; // weeks whose weekly event was finished
-  season_done: boolean;
+  season_week: number; // 1..4
+  // Release 1.4.1: Season Marks fill a fixed reward track, then stop paying.
+  season_marks: number;
+  season_tiers_paid: number;
+  season_week_keys: string[]; // weeks with a weekly event done (1.4.0 display)
+  season_done: boolean; // whole track earned
 
   badges: number;
   title: string | null;
@@ -118,7 +136,12 @@ export type EventProgress = {
 
   special_event_id: string | null;
   // Display copy of the running holiday event, for the app.
-  special_event: { special_id: string; name: string; blurb: string } | null;
+  special_event: {
+    special_id: string;
+    name: string;
+    blurb: string;
+    daily_bonus_multiplier?: number;
+  } | null;
   recent_rewards: RewardLogEntry[]; // newest first, at most 5
 
   updated_at: Timestamp;

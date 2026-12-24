@@ -15,6 +15,26 @@
   retried without watching another one.
 - Failed ads are logged to Analytics as `ad_failed` with AdMob's reason.
 
+### Events: 4 daily goals, 4 weekly events, Season Marks (Brad, Dec 23, 2026)
+
+- Four daily goals at a time, with a new set every 6 hours (midnight, 6 AM,
+  noon, 6 PM on the player's phone). One ad a day resets them early.
+- All four weekly events run every week, instead of taking turns.
+- Goals pay a few coins plus Season Marks. Marks fill a five-step season
+  reward track that ends in the season chest and a badge. The track is
+  finite, so more goals don't flood the economy. This replaces "finish 3 of
+  4 weekly events" as the way to earn the chest.
+- Goal rewards show the doubled amount while Frostfall runs.
+- Balance check (scripts/simulateEventEconomy.ts), regular player: events add
+  16% coins and 78% shards, against 11% and 70% in 1.4.0.
+- 1.4.0 apps keep working: they show one open daily and one weekly.
+
+### New look, part 2
+
+- Campaign: faction art banners, a drawn stage path, and a stage screen with
+  the opponent's portrait, boss rules and reward icons.
+- Events, Quests and the Home quest panel match the Battle tab.
+
 ### Battle tab
 
 - Each mode is an art banner with a drawn icon and a clear button; the rank
@@ -24,8 +44,8 @@
 
 ### Notes
 
-- Deploy functions first: new `swapDailyQuest`, changed `summonCard` and
-  `claimMatchRewardsWithAd`. The app buttons depend on them.
+- Deploy functions first: new `swapDailyQuest` and `resetDailyEvents`, changed
+  `summonCard`, `claimMatchRewardsWithAd` and `syncEventState`. The app buttons depend on them.
 - All ad numbers are in functions/src/lib/adRewards.ts, mirrored in
   src/lib/adRewards.ts (a test checks they match).
 

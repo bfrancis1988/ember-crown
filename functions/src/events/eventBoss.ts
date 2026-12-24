@@ -1,12 +1,11 @@
-// Release 1.4.0 — Events. Finds this week's Boss Gauntlet boss for a player,
-// or refuses when no boss is up (weekly loop off, or another weekly event
-// this week). Used by initializeNewMatch for mode 'event_boss'.
+// Release 1.4.0 — Events. Finds the current Boss Gauntlet boss for a player, or
+// refuses when weekly events are off. Since 1.4.1 the Gauntlet runs every week. Used by initializeNewMatch for mode 'event_boss'.
 
 import * as admin from 'firebase-admin';
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { Rarity } from '../lib/banners';
 import { getSpecialEvent } from './eventDefinitions';
-import { bossFor, calendarFor, weeklyEventFor } from './eventCalendar';
+import { bossFor, calendarFor } from './eventCalendar';
 import { parseLiveConfig } from './eventRules';
 import type { EventBossDef } from './eventTypes';
 
@@ -32,8 +31,5 @@ export async function resolveCurrentEventBoss(
   }
   const tz = (progressSnap.data()?.time_zone as string | undefined) ?? 'UTC';
   const cal = calendarFor(new Date(), tz);
-  if (weeklyEventFor(cal).metric !== 'boss_wins') {
-    throw new HttpsError('failed-precondition', 'The Boss Gauntlet is not this week.');
-  }
   return bossFor(cal, getSpecialEvent(config.special_event_id));
 }

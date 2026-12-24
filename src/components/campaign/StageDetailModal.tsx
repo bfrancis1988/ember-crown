@@ -16,11 +16,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { Image as ExpoImage } from 'expo-image';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { FACTIONS } from '../../lib/factions';
+import { BATTLE_ART, FACTION_ART, FACTION_GLOW } from '../battle/battleArt';
+import { ScreenHeader } from '../common/ScreenHeader';
+import { RewardChips } from '../common/RewardChips';
+import { GameIcon } from '../common/GameIcon';
+import { withAlpha } from '../../lib/colors';
+import { EC, FONT } from '../../theme/ember';
 import type { CampaignStage, BossSpecialRule } from '../../types/campaign';
 import type { CommanderEntry } from '../../types/commander';
-
-const ACCENT = '#d4a04a';
 
 type Props = {
   stage: CampaignStage | null;
@@ -71,7 +77,14 @@ export function StageDetailModal({
   }
 
   const factionMeta = FACTIONS.find((f) => f.id === stage.faction);
-  const factionColor = factionMeta?.color ?? ACCENT;
+  const glow = factionMeta ? FACTION_GLOW[factionMeta.id] : EC.gold;
+  const isBoss = stage.difficulty === 'boss';
+  // The opponent's own portrait when it loads, the faction art until then.
+  const heroSource = commander?.image_url
+    ? { uri: commander.image_url }
+    : factionMeta
+      ? BATTLE_ART[FACTION_ART[factionMeta.id]]
+      : null;
 
   const difficultyLabel =
     stage.difficulty === 'boss'
@@ -96,71 +109,80 @@ export function StageDetailModal({
       presentationStyle="fullScreen"
     >
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            onPress={onClose}
-            style={styles.closeButton}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Text style={styles.closeText}>✕</Text>
-          </TouchableOpacity>
-          <Text style={[styles.factionName, { color: factionColor }]} numberOfLines={1}>
-            {stage.faction}
-          </Text>
-          <View style={styles.closeButton} />
-        </View>
+        <ScreenHeader
+          title={isBoss ? 'Final Boss' : `Stage ${stage.stage_number}`}
+          onBack={onClose}
+        />
 
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.stageTitle}>
-            Stage {stage.stage_number}: {stage.title}
-          </Text>
-          <Text style={styles.description}>{stage.description}</Text>
-
-          <View style={styles.opponentBlock}>
-            <Text style={styles.label}>Opponent</Text>
-            <Text style={styles.opponentName}>{stage.opponent_name}</Text>
-            <Text style={styles.commanderLine}>
-              {commander
-                ? `Commander: ${commander.name} (${commander.lane})`
-                : `Commander: ${stage.opponent_commander_id}`}
-            </Text>
-          </View>
-
-          <View style={styles.difficultyRow}>
-            <View
-              style={[styles.difficultyBadge, { borderColor: difficultyColor }]}
-            >
-              <Text style={[styles.difficultyText, { color: difficultyColor }]}>
-                {difficultyLabel}
-              </Text>
+          <View style={[styles.hero, { borderColor: withAlpha(isBoss ? EC.ember : glow, 0.8) }]}>
+            {heroSource && (
+              <ExpoImage
+                source={heroSource}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                contentPosition="top"
+                transition={200}
+                cachePolicy="memory-disk"
+                accessibilityIgnoresInvertColors
+              />
+            )}
+            <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Defs>
+                <LinearGradient id="stage-shade" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0.35" stopColor="#0e0c12" stopOpacity={0} />
+                  <Stop offset="0.9" stopColor="#0e0c12" stopOpacity={0.95} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#stage-shade)" />
+            </Svg>
+            <View style={styles.heroBody}>
+              <Text style={styles.label}>OPPONENT</Text>
+              <Text style={styles.opponentName}>{stage.opponent_name}</Text>
+              <View style={styles.heroMeta}>
+                <Text style={styles.commanderLine} numberOfLines={1}>
+                  {commander
+                    ? `${commander.name} · ${commander.lane}`
+                    : stage.faction}
+                </Text>
+                <View style={[styles.difficultyBadge, { borderColor: difficultyColor }]}>
+                  <Text style={[styles.difficultyText, { color: difficultyColor }]}>
+                    {difficultyLabel}
+                  </Text>
+                </View>
+              </View>
             </View>
           </View>
+
+          <Text style={styles.stageTitle}>{stage.title}</Text>
+          <Text style={styles.description}>{stage.description}</Text>
 
           {stage.boss_special_rules ? (
             <BossRulesBlock rules={stage.boss_special_rules} />
           ) : null}
 
           <View style={styles.rewardsBlock}>
-            <Text style={styles.label}>Rewards</Text>
-            {isReplay ? (
-              <ReplayRewards rewards={stage.rewards} />
-            ) : (
-              <FirstWinRewards rewards={stage.rewards} />
-            )}
+            <Text style={styles.label}>{isReplay ? 'REPLAY REWARD' : 'FIRST WIN REWARD'}</Text>
+            <StageRewardRow rewards={stage.rewards} isReplay={isReplay} />
           </View>
         </ScrollView>
 
         <SafeAreaView edges={['bottom']} style={styles.footer}>
           <TouchableOpacity
-            style={[styles.ctaButton, { backgroundColor: factionColor }]}
+            style={styles.ctaButton}
             onPress={onStartBattle}
             disabled={isStarting}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={ctaLabel}
           >
             {isStarting ? (
-              <ActivityIndicator color="#111" />
+              <ActivityIndicator color="#fff3ec" />
             ) : (
-              <Text style={styles.ctaText}>{ctaLabel}</Text>
+              <>
+                <GameIcon name="battle" size={22} color="#fff3ec" strokeWidth={2} />
+                <Text style={styles.ctaText}>{ctaLabel}</Text>
+              </>
             )}
           </TouchableOpacity>
         </SafeAreaView>
@@ -194,7 +216,10 @@ function BossRulesBlock({ rules }: { rules: BossSpecialRule }) {
 
   return (
     <View style={styles.bossBlock}>
-      <Text style={styles.bossHeader}>⚠ Special Rules</Text>
+      <View style={styles.bossHeaderRow}>
+        <GameIcon name="skull" size={18} color={EC.emberSoft} strokeWidth={2} />
+        <Text style={styles.bossHeader}>Boss rules</Text>
+      </View>
       {lines.map((line, i) => (
         <Text key={i} style={styles.bossRuleLine}>
           • {line}
@@ -204,179 +229,90 @@ function BossRulesBlock({ rules }: { rules: BossSpecialRule }) {
   );
 }
 
-function FirstWinRewards({ rewards }: { rewards: CampaignStage['rewards'] }) {
-  const parts: string[] = [];
-  if (rewards.coins > 0) parts.push(`${rewards.coins} coins`);
-  if (rewards.shards > 0) parts.push(`${rewards.shards} shards`);
-  if (rewards.keys > 0)
-    parts.push(`${rewards.keys} key${rewards.keys === 1 ? '' : 's'}`);
-  return (
-    <Text style={styles.rewardLine}>
-      {parts.length === 0 ? 'No rewards' : parts.join(' · ')}
-    </Text>
-  );
-}
-
-function ReplayRewards({ rewards }: { rewards: CampaignStage['rewards'] }) {
-  // 50% of coins + shards on replay; keys never on replay.
-  const replayCoins = Math.floor(rewards.coins / 2);
-  const replayShards = Math.floor(rewards.shards / 2);
-  const parts: string[] = [];
-  if (replayCoins > 0) parts.push(`${replayCoins} coins`);
-  if (replayShards > 0) parts.push(`${replayShards} shards`);
+function StageRewardRow({
+  rewards,
+  isReplay,
+}: {
+  rewards: CampaignStage['rewards'];
+  isReplay: boolean;
+}) {
+  // Replays pay half the coins and shards, and never keys.
+  const shown = isReplay
+    ? { coins: Math.floor(rewards.coins / 2), shards: Math.floor(rewards.shards / 2), keys: 0 }
+    : rewards;
   return (
     <>
-      <Text style={styles.rewardLine}>
-        {parts.length === 0 ? 'No rewards' : parts.join(' · ')}
-      </Text>
-      <Text style={styles.rewardSub}>(50% of first win — no keys on replay)</Text>
+      <RewardChips {...shown} size={18} />
+      {isReplay && (
+        <Text style={styles.rewardSub}>Half of the first win. Keys are first win only.</Text>
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: '#0e0e0e',
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#222',
-  },
-  factionName: {
-    fontSize: 17,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
-  },
-  closeButton: {
-    minWidth: 44,
-    minHeight: 32,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  closeText: {
-    color: '#ccc',
-    fontSize: 22,
-    fontWeight: '500',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  stageTitle: {
-    color: '#f5e7c2',
-    fontSize: 24,
-    fontWeight: '800',
-    marginBottom: 10,
-  },
-  description: {
-    color: '#bbb',
-    fontSize: 15,
-    lineHeight: 22,
-    fontStyle: 'italic',
-    marginBottom: 24,
-  },
-  opponentBlock: {
-    marginBottom: 18,
-  },
-  label: {
-    color: '#888',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  opponentName: {
-    color: '#fff',
-    fontSize: 19,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  commanderLine: {
-    color: '#aaa',
-    fontSize: 14,
-  },
-  difficultyRow: {
-    flexDirection: 'row',
-    marginBottom: 18,
-  },
-  difficultyBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 12,
+  safe: { flex: 1, backgroundColor: '#0c0a0e' },
+  content: { padding: 16, paddingBottom: 32, gap: 14 },
+  hero: {
+    height: 300,
+    borderRadius: 14,
     borderWidth: 1.5,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    backgroundColor: '#16110a',
   },
-  difficultyText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+  heroBody: { padding: 14, gap: 3 },
+  heroMeta: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  label: { color: EC.goldDeep, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.5 },
+  opponentName: { color: EC.ink, fontFamily: FONT.displayHeavy, fontSize: 22 },
+  commanderLine: { flex: 1, color: EC.inkSoft, fontSize: 13 },
+  difficultyBadge: {
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    backgroundColor: 'rgba(10,8,12,0.7)',
   },
+  difficultyText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  stageTitle: { color: EC.goldSoft, fontFamily: FONT.displayHeavy, fontSize: 22 },
+  description: { color: EC.inkSoft, fontSize: 15, lineHeight: 22 },
   bossBlock: {
-    backgroundColor: '#1f1414',
-    borderColor: '#5a2c2c',
+    backgroundColor: '#24100c',
+    borderColor: EC.ember,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 14,
-    marginBottom: 18,
+    gap: 4,
   },
-  bossHeader: {
-    color: '#e05a5a',
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-  },
-  bossRuleLine: {
-    color: '#e8b8b8',
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 2,
-  },
+  bossHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
+  bossHeader: { color: EC.emberSoft, fontFamily: FONT.displayHeavy, fontSize: 14 },
+  bossRuleLine: { color: '#f0cfc4', fontSize: 14, lineHeight: 20 },
   rewardsBlock: {
-    backgroundColor: '#181818',
-    borderColor: '#2a2a2a',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
+    backgroundColor: EC.panelSolid,
+    borderColor: EC.goldRim,
+    borderWidth: 1,
+    borderRadius: 12,
     padding: 14,
-    marginBottom: 18,
+    gap: 8,
   },
-  rewardLine: {
-    color: '#f5e7c2',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  rewardSub: {
-    color: '#777',
-    fontSize: 12,
-    marginTop: 4,
-    fontStyle: 'italic',
-  },
+  rewardSub: { color: EC.inkMuted, fontSize: 12 },
   footer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#222',
+    borderTopWidth: 1,
+    borderTopColor: EC.goldRim,
   },
   ctaButton: {
-    height: 54,
-    borderRadius: 10,
+    height: 56,
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 10,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: EC.emberDeep,
+    borderWidth: 1,
+    borderColor: EC.emberRim,
   },
-  ctaText: {
-    color: '#111',
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
+  ctaText: { color: '#fff3ec', fontFamily: FONT.displayHeavy, fontSize: 19, letterSpacing: 2 },
 });

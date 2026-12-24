@@ -10,7 +10,8 @@ export type GameIconName =
   | 'coin' | 'shard' | 'key' | 'dust'
   | 'home' | 'battle' | 'forge' | 'record' | 'guild'
   | 'campaign' | 'library' | 'help' | 'settings' | 'quest' | 'crown'
-  | 'melee' | 'ranged' | 'siege' | 'spell' | 'scroll';
+  | 'melee' | 'ranged' | 'siege' | 'spell' | 'scroll'
+  | 'lock' | 'check' | 'back' | 'skull' | 'mark';
 
 const STROKE: Partial<Record<GameIconName, string>> = {
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
@@ -26,6 +27,10 @@ const STROKE: Partial<Record<GameIconName, string>> = {
   library: 'M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z',
   quest: 'M6 3h10l2 2v16H6zM9 9h6M9 13h6M9 17h4',
   scroll: 'M6 3h10l2 2v16H6zM9 9h6M9 13h6M9 17h4',
+  lock: 'M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 017 0V11M12 14.5v2.5',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  back: 'M15 5l-7 7 7 7',
+  skull: 'M12 3a7.5 7.5 0 00-7.5 7.5c0 2.6 1.3 4.6 3.5 5.7V20h8v-3.8c2.2-1.1 3.5-3.1 3.5-5.7A7.5 7.5 0 0012 3zM9 11.2v.1M15 11.2v.1M10.5 20v-2M13.5 20v-2',
   settings:
     'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
 };
@@ -59,6 +64,13 @@ export function GameIcon({ name, size = 20, color = '#f2ede4', strokeWidth = 1.8
       return (
         <Svg width={size} height={size} viewBox="0 0 24 24">
           <Path d="M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z" fill="#c4a8ff" />
+        </Svg>
+      );
+    case 'mark': // Season Mark
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path d="M12 2l8.5 5v10L12 22l-8.5-5V7z" fill="#e0563a" stroke="#ffb39e" strokeWidth={1.2} />
+          <Path d="M7 15.5h10l-1-6-2.6 2.6L12 8l-1.4 4.1L8 9.5z" fill="#ffe3d6" />
         </Svg>
       );
     case 'crown':

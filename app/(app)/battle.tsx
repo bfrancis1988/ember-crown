@@ -127,8 +127,12 @@ export default function BattleHubScreen() {
             kicker="Live event"
             title={eventProgress.special_event?.name ?? 'Events'}
             subtitle={[
-              eventProgress.daily ? `Today: ${eventProgress.daily.name}` : null,
-              eventProgress.weekly ? `This week: ${eventProgress.weekly.name}` : null,
+              eventProgress.dailies.length > 0
+                ? `Daily goals: ${doneOf(eventProgress.dailies)}`
+                : null,
+              eventProgress.weeklies.length > 0
+                ? `Weekly events: ${doneOf(eventProgress.weeklies)}`
+                : null,
             ]
               .filter(Boolean)
               .join('\n')}
@@ -209,6 +213,10 @@ export default function BattleHubScreen() {
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────
+
+function doneOf(slots: { done: boolean }[]): string {
+  return `${slots.filter((s) => s.done).length} of ${slots.length} done`;
+}
 
 type Readiness = ReturnType<typeof useCanStartMatch>['readiness'];
 

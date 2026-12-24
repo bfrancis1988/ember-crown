@@ -4,15 +4,15 @@
 // scripts/simulateEventEconomy.ts runs it for the balance check.
 
 import {
-  SEASON_CHEST,
+  SEASON_TRACK,
   SEASON_TITLES,
-  SEASON_WEEKS_NEEDED,
+  WEEKLY_EVENTS,
   getSpecialEvent,
 } from './eventDefinitions';
 import {
   bossFor,
   calendarFor,
-  dailyEventFor,
+  dailySetFor,
   featuredFactionFor,
   weeklyEventFor,
   type EventCalendar,
@@ -79,6 +79,7 @@ export type EventPayout = {
   event_id: string;
   name: string;
   reward: EventReward;
+  marks: number;
 };
 
 function renderGoal(def: EventDef, faction: string | null, bossName: string | null): string {
@@ -104,6 +105,7 @@ function makeSlot(
     progress: 0,
     done: false,
     reward: { ...def.reward },
+    marks: def.marks,
     featured_faction: featured,
     boss: boss
       ? { boss_id: boss.boss_id, name: boss.name, faction: boss.faction, blurb: boss.blurb }
@@ -117,11 +119,19 @@ export function emptyProgress(uid: string, tz: string): Omit<EventProgress, 'upd
     time_zone: tz,
     time_zone_changed_ms: 0,
     day_key: '',
+    daily_key: '',
+    dailies: [],
+    daily_resets_at_ms: 0,
+    daily_ad_reset_day: '',
     daily: null,
     week_key: '',
+    weeklies: [],
     weekly: null,
     weekly_lanes: { melee: 0, ranged: 0, siege: 0 },
     season_index: Number.NaN,
+    season_week: 1,
+    season_marks: 0,
+    season_tiers_paid: 0,
     season_week_keys: [],
     season_done: false,
     badges: 0,
@@ -135,6 +145,17 @@ export function emptyProgress(uid: string, tz: string): Omit<EventProgress, 'upd
 
 type ProgressCore = Omit<EventProgress, 'updated_at'>;
 
+// 1.4.0 apps read one `daily` and one `weekly`. Point them at a goal that is
+// still open (this week's rotation pick first), so they keep working.
+function mirrorForOldApps(p: ProgressCore, cal: EventCalendar): void {
+  const pick = (slots: EventSlot[], preferredId?: string): EventSlot | null => {
+    const preferred = slots.find((s) => s.event_id === preferredId) ?? slots[0] ?? null;
+    return preferred?.done ? slots.find((s) => !s.done) ?? preferred : preferred;
+  };
+  p.daily = pick(p.dailies);
+  p.weekly = pick(p.weeklies, weeklyEventFor(cal).event_id);
+}
+
 // Bring the state up to the player's current day, week and season. A loop
 // switched off clears its slot; switching it back on starts a fresh one.
 export function rollover(p: ProgressCore, now: Date, config: LiveConfig): EventCalendar {
@@ -142,30 +163,74 @@ export function rollover(p: ProgressCore, now: Date, config: LiveConfig): EventC
   const special = getSpecialEvent(config.special_event_id);
   p.special_event_id = config.special_event_id;
   p.special_event = special
-    ? { special_id: special.special_id, name: special.name, blurb: special.blurb }
+    ? {
+        special_id: special.special_id,
+        name: special.name,
+        blurb: special.blurb,
+        daily_bonus_multiplier: special.daily_bonus_multiplier,
+      }
     : null;
 
   if (p.season_index !== cal.seasonIndex) {
     p.season_index = cal.seasonIndex;
+    p.season_marks = 0;
+    p.season_tiers_paid = 0;
     p.season_week_keys = [];
     p.season_done = false;
   }
+  p.season_week = cal.weekInSeason + 1;
+  p.season_marks = p.season_marks ?? 0;
+  p.season_tiers_paid = p.season_tiers_paid ?? 0;
+
+  // Docs written by 1.4.0 have none of the 1.4.1 fields yet.
+  p.daily_ad_reset_day = p.daily_ad_reset_day ?? '';
+  p.dailies = p.dailies ?? [];
+  p.weeklies = p.weeklies ?? [];
 
   if (!config.daily_loop) {
-    p.daily = null;
-  } else if (p.day_key !== cal.dayKey || !p.daily) {
+    p.dailies = [];
+    p.daily_key = '';
+    p.daily_resets_at_ms = 0;
+  } else {
+    const key = `${cal.dayKey}/${cal.dailySet}`;
+    if (p.daily_key !== key || p.dailies.length === 0) {
+      p.daily_key = key;
+      p.dailies = dailySetFor(cal, false).map((d) => makeSlot(d, cal, special));
+    }
     p.day_key = cal.dayKey;
-    p.daily = makeSlot(dailyEventFor(cal), cal, special);
+    p.daily_resets_at_ms = cal.dailySetEndsMs;
   }
 
   if (!config.weekly_loop) {
-    p.weekly = null;
-  } else if (p.week_key !== cal.weekKey || !p.weekly) {
+    p.weeklies = [];
+  } else if (p.week_key !== cal.weekKey || p.weeklies.length === 0) {
+    const sameWeek = p.week_key === cal.weekKey;
+    // Moving from 1.4.0 mid-week: keep what the player did on their one event.
+    const old = sameWeek ? p.weekly : null;
+    p.weeklies = WEEKLY_EVENTS.map((d) => {
+      const slot = makeSlot(d, cal, special);
+      return old?.event_id === slot.event_id
+        ? { ...slot, progress: Math.min(slot.target, old.progress), done: old.done }
+        : slot;
+    });
+    if (!sameWeek) p.weekly_lanes = { melee: 0, ranged: 0, siege: 0 };
     p.week_key = cal.weekKey;
-    p.weekly = makeSlot(weeklyEventFor(cal), cal, special);
-    p.weekly_lanes = { melee: 0, ranged: 0, siege: 0 };
   }
+  mirrorForOldApps(p, cal);
   return cal;
+}
+
+// The once-a-day ad reset: four new daily goals right now. Returns false when
+// it was already used today or daily events are off. Call after rollover.
+export function resetDailies(p: ProgressCore, now: Date, config: LiveConfig): boolean {
+  if (!config.daily_loop) return false;
+  const cal = calendarFor(now, p.time_zone);
+  if (p.daily_ad_reset_day === cal.dayKey) return false;
+  const special = getSpecialEvent(config.special_event_id);
+  p.dailies = dailySetFor(cal, true).map((d) => makeSlot(d, cal, special));
+  p.daily_ad_reset_day = cal.dayKey;
+  mirrorForOldApps(p, cal);
+  return true;
 }
 
 function laneWeight(special: SpecialEventDef | null, lane: LaneKey): number {
@@ -232,11 +297,13 @@ export function applyActivity(
 ): EventPayout[] {
   const special = getSpecialEvent(ctx.config.special_event_id);
   const payouts: EventPayout[] = [];
+  const dailyMultiplier = special?.daily_bonus_multiplier ?? 1;
 
-  const daily = p.daily;
-  if (ctx.config.daily_loop && daily && !daily.done) {
-    const d = deltaFor(daily, a, special, ctx);
-    if (d > 0) {
+  if (ctx.config.daily_loop) {
+    for (const daily of p.dailies) {
+      if (daily.done) continue;
+      const d = deltaFor(daily, a, special, ctx);
+      if (d <= 0) continue;
       daily.progress = Math.min(daily.target, daily.progress + d);
       if (daily.progress >= daily.target) {
         daily.done = true;
@@ -244,46 +311,70 @@ export function applyActivity(
           kind: 'daily',
           event_id: daily.event_id,
           name: daily.name,
-          reward: scale(daily.reward, special?.daily_bonus_multiplier ?? 1),
+          reward: scale(daily.reward, dailyMultiplier),
+          marks: Math.round(daily.marks * dailyMultiplier),
         });
       }
     }
   }
 
-  const weekly = p.weekly;
-  if (ctx.config.weekly_loop && weekly && !weekly.done) {
-    if (weekly.metric === 'lane_each') {
-      // Each lane counts up to a third of the target (20 of 60).
-      const cap = Math.ceil(weekly.target / 3);
-      for (const lane of ['melee', 'ranged', 'siege'] as LaneKey[]) {
-        p.weekly_lanes[lane] += a.lanes[lane] * laneWeight(special, lane);
+  if (ctx.config.weekly_loop) {
+    for (const weekly of p.weeklies) {
+      if (weekly.done) continue;
+      if (weekly.metric === 'lane_each') {
+        // Each lane counts up to a third of the target (20 of 60).
+        const cap = Math.ceil(weekly.target / 3);
+        for (const lane of ['melee', 'ranged', 'siege'] as LaneKey[]) {
+          p.weekly_lanes[lane] += a.lanes[lane] * laneWeight(special, lane);
+        }
+        weekly.progress = Math.min(
+          weekly.target,
+          (['melee', 'ranged', 'siege'] as LaneKey[]).reduce(
+            (s, lane) => s + Math.min(cap, p.weekly_lanes[lane]),
+            0,
+          ),
+        );
+      } else {
+        const d = deltaFor(weekly, a, special, ctx);
+        if (d > 0) weekly.progress = Math.min(weekly.target, weekly.progress + d);
       }
-      weekly.progress = Math.min(
-        weekly.target,
-        (['melee', 'ranged', 'siege'] as LaneKey[]).reduce(
-          (s, lane) => s + Math.min(cap, p.weekly_lanes[lane]),
-          0,
-        ),
-      );
-    } else {
-      const d = deltaFor(weekly, a, special, ctx);
-      if (d > 0) weekly.progress = Math.min(weekly.target, weekly.progress + d);
-    }
-    if (weekly.progress >= weekly.target) {
+      if (weekly.progress < weekly.target) continue;
       weekly.done = true;
-      payouts.push({ kind: 'weekly', event_id: weekly.event_id, name: weekly.name, reward: { ...weekly.reward } });
-      if (!p.season_week_keys.includes(p.week_key)) p.season_week_keys.push(p.week_key);
+      payouts.push({ kind: 'weekly', event_id: weekly.event_id, name: weekly.name, reward: { ...weekly.reward }, marks: weekly.marks });
       if (special && !p.special_badges.includes(special.badge_id)) {
         p.special_badges.push(special.badge_id);
       }
-      if (!p.season_done && p.season_week_keys.length >= SEASON_WEEKS_NEEDED) {
-        p.season_done = true;
-        p.badges += 1;
-        p.title = titleForBadges(p.badges);
-        payouts.push({ kind: 'season', event_id: `season_${p.season_index}`, name: 'Season chest', reward: { ...SEASON_CHEST } });
-      }
+    }
+    if (p.weeklies.some((w) => w.done) && !p.season_week_keys.includes(p.week_key)) {
+      p.season_week_keys.push(p.week_key);
     }
   }
+
+  // Marks earned just now, then every track step they reach. Each step pays
+  // once a season; past the last one, marks stop counting.
+  const lastTier = SEASON_TRACK[SEASON_TRACK.length - 1].marks;
+  p.season_marks = Math.min(lastTier, p.season_marks + payouts.reduce((s, x) => s + x.marks, 0));
+  while (
+    p.season_tiers_paid < SEASON_TRACK.length &&
+    p.season_marks >= SEASON_TRACK[p.season_tiers_paid].marks
+  ) {
+    const tier = SEASON_TRACK[p.season_tiers_paid];
+    p.season_tiers_paid += 1;
+    const last = p.season_tiers_paid === SEASON_TRACK.length;
+    if (last) {
+      p.season_done = true;
+      p.badges += 1;
+      p.title = titleForBadges(p.badges);
+    }
+    payouts.push({
+      kind: 'season',
+      event_id: `season_${p.season_index}_step_${p.season_tiers_paid}`,
+      name: last ? 'Season chest' : `Season reward ${p.season_tiers_paid}`,
+      reward: { ...tier.reward },
+      marks: 0,
+    });
+  }
+  mirrorForOldApps(p, calendarFor(new Date(nowMs), p.time_zone));
 
   if (payouts.length > 0) {
     const entries: RewardLogEntry[] = payouts.map((x) => ({
@@ -293,6 +384,7 @@ export function applyActivity(
       coins: x.reward.coins,
       shards: x.reward.shards,
       keys: x.reward.keys,
+      marks: x.marks,
       at_ms: nowMs,
     }));
     p.recent_rewards = [...entries.reverse(), ...p.recent_rewards].slice(0, 5);

@@ -32,6 +32,22 @@ function deviceTimeZone(): string | undefined {
   }
 }
 
+// A doc last written by the 1.4.0 server has no goal lists yet; show its single
+// events until the sync call (fired on mount) brings the new shape.
+function normalize(p: EventProgress): EventProgress {
+  return {
+    ...p,
+    daily_key: p.daily_key ?? '',
+    dailies: p.dailies ?? (p.daily ? [p.daily] : []),
+    daily_resets_at_ms: p.daily_resets_at_ms ?? 0,
+    daily_ad_reset_day: p.daily_ad_reset_day ?? '',
+    weeklies: p.weeklies ?? (p.weekly ? [p.weekly] : []),
+    season_week: p.season_week ?? 1,
+    season_marks: p.season_marks ?? 0,
+    season_tiers_paid: p.season_tiers_paid ?? 0,
+  };
+}
+
 export function useEventProgress(): UseEventProgressResult {
   const { user } = useAuth();
   const [progress, setProgress] = useState<EventProgress | null>(null);
@@ -64,7 +80,7 @@ export function useEventProgress(): UseEventProgressResult {
     const unsub = onSnapshot(
       doc(db, 'event_progress', user.uid),
       (snap) => {
-        setProgress(snap.exists() ? (snap.data() as EventProgress) : null);
+        setProgress(snap.exists() ? normalize(snap.data() as EventProgress) : null);
         setIsLoading(false);
       },
       (err) => {
@@ -76,6 +92,6 @@ export function useEventProgress(): UseEventProgressResult {
     return unsub;
   }, [user, callSync]);
 
-  const eventsOn = !!progress && (progress.daily !== null || progress.weekly !== null);
+  const eventsOn = !!progress && (progress.dailies.length > 0 || progress.weeklies.length > 0);
   return { progress, eventsOn, isLoading, error, refresh: callSync };
 }

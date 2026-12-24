@@ -1,6 +1,6 @@
 // One-line quest preview rendered on the home screen, in the slot the
 // "Daily Check-In Coming Soon" placeholder used to occupy. Three modes:
-//   - any complete-unclaimed quest → "Daily Quests — N ready to claim! 🎁" + red dot
+//   - any complete-unclaimed quest → "Daily Quests — N ready to claim" + red dot
 //   - quests assigned, none claimable → most-progressed daily + "+N more"
 //   - quest_progress doc missing (new player) → "Daily Quests — Tap to start"
 // Tap navigates to /quests.
@@ -8,6 +8,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { EC, FONT } from '../../theme/ember';
 import { useQuestProgress } from '../../hooks/useQuestProgress';
 import {
   countClaimableQuests,
@@ -49,7 +50,7 @@ export function QuestPreviewLine() {
           <Text style={styles.label}>Daily Quests</Text>
         </View>
         <Text style={styles.claimable}>
-          {claimable} ready to claim! 🎁
+          {claimable} ready to claim
         </Text>
       </PreviewShell>
     );
@@ -76,7 +77,7 @@ export function QuestPreviewLine() {
     <PreviewShell onPress={() => router.push('/quests')}>
       <Text style={styles.label}>Daily Quests</Text>
       <View style={styles.featuredRow}>
-        <Text style={styles.featuredTitle} numberOfLines={1}>
+        <Text style={styles.featuredTitle} numberOfLines={2}>
           {featured.title}
         </Text>
         <Text style={styles.featuredProgress}>
@@ -109,13 +110,12 @@ function PreviewShell({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(20, 20, 26, 0.85)',
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#222',
+    backgroundColor: EC.panelSolid,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: EC.goldRim,
     paddingVertical: 14,
     paddingHorizontal: 16,
-    marginBottom: 18,
   },
   cardPressed: {
     opacity: 0.85,
@@ -126,11 +126,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    color: '#999',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    color: EC.goldSoft,
+    fontFamily: FONT.displayHeavy,
+    fontSize: 15,
   },
   redDot: {
     width: 8,
@@ -158,22 +156,22 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   featuredProgress: {
-    color: '#bbb',
+    color: EC.inkSoft,
     fontSize: 13,
     fontWeight: '700',
   },
   moreHint: {
-    color: '#666',
+    color: EC.inkMuted,
     fontSize: 11,
     marginTop: 4,
   },
   subInactive: {
-    color: '#888',
+    color: EC.inkMuted,
     fontSize: 13,
     marginTop: 4,
   },
   subLoading: {
-    color: '#666',
+    color: EC.inkMuted,
     fontSize: 13,
     marginTop: 4,
   },

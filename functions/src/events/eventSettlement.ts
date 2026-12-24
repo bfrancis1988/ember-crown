@@ -71,7 +71,7 @@ export async function prepareEventsInTx(
     rollover(progress, now, config);
 
     let unlockedFactions: string[] = [];
-    if (progress.weekly?.metric === 'wins_featured_faction' && activity.wins > 0) {
+    if (progress.weeklies.some((w) => w.metric === 'wins_featured_faction') && activity.wins > 0) {
       const profileSnap = await tx.get(db.collection('player_profiles').doc(uid));
       const raw = profileSnap.data()?.unlocked_factions;
       unlockedFactions = Array.isArray(raw) ? raw.filter((f): f is string => typeof f === 'string') : [];

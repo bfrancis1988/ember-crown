@@ -35,3 +35,4 @@ export { swapDailyQuest } from './quests/swapDailyQuest';
 export { dailyQuestReset } from './quests/dailyQuestReset';
 export { weeklyQuestReset } from './quests/weeklyQuestReset';
 export { syncEventState } from './events/syncEventState';
+export { resetDailyEvents } from './events/resetDailyEvents';

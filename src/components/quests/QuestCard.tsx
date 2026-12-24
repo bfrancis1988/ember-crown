@@ -13,6 +13,7 @@ import { isQuestComplete, STREAK_QUEST_IDS } from '../../types/quests';
 import type { AssignedQuest } from '../../types/quests';
 import { renderRewardSegments } from '../../lib/quests';
 import { GameIcon } from '../common/GameIcon';
+import { EC, FONT } from '../../theme/ember';
 
 type Props = {
   quest: AssignedQuest;
@@ -136,10 +137,10 @@ export function QuestCard({ quest, onClaim, isClaiming, onSwap, isSwapping = fal
 const styles = StyleSheet.create({
   rewardSeg: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   card: {
-    backgroundColor: 'rgba(20, 20, 26, 0.85)',
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#222',
+    backgroundColor: EC.panelSolid,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: EC.goldRim,
     padding: 14,
     marginBottom: 10,
   },
@@ -169,9 +170,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   title: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
+    color: EC.ink,
+    fontFamily: FONT.display,
+    fontSize: 14.5,
     flex: 1,
   },
   streakTitle: {
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#4a78c8',
+    backgroundColor: EC.gold,
     borderRadius: 4,
   },
   progressFillStreak: {

@@ -9,6 +9,7 @@ import type {
   EventBossDef,
   EventDef,
   EventReward,
+  SeasonTier,
   SpecialEventDef,
 } from './eventTypes';
 
@@ -23,31 +24,58 @@ export const FACTIONS = [
 
 const coins = (n: number): EventReward => ({ coins: n, shards: 0, keys: 0 });
 
-// Index 0 = Monday … 6 = Sunday (player's local day). Repeats every week.
+// Release 1.4.1 (Brad, Dec 23, 2026): four daily goals at a time and a new set
+// every 6 hours (local midnight, 6 AM, noon, 6 PM), plus one ad reset a day.
+// Each goal pays a few coins; most of its value is Season Marks, so more goals
+// can't flood the economy (the season track is finite).
+export const DAILY_GOALS_PER_SET = 4;
+export const DAILY_SET_HOURS = 6;
+const DAILY_GOAL_COINS = 10;
+const DAILY_GOAL_MARKS = 5;
+const WEEKLY_EVENT_MARKS = 25;
+
+// The weekday's headline goal: always one of the four. Index 0 = Monday.
 export const DAILY_EVENTS: EventDef[] = [
-  { event_id: 'muster_monday', name: 'Muster Monday', goal_template: 'Win {n} match', metric: 'wins', target: 1, reward: coins(60) },
-  { event_id: 'melee_tuesday', name: 'Melee Tuesday', goal_template: 'Play {n} cards in the Melee lane', metric: 'lane_melee', target: 8, reward: coins(60) },
-  { event_id: 'spellfire_wednesday', name: 'Spellfire Wednesday', goal_template: 'Play {n} spells', metric: 'spells', target: 5, reward: coins(60) },
-  { event_id: 'siege_thursday', name: 'Siege Thursday', goal_template: 'Play {n} cards in the Siege lane', metric: 'lane_siege', target: 8, reward: coins(60) },
-  { event_id: 'commander_friday', name: 'Commander Friday', goal_template: 'Use your commander ability {n} times', metric: 'commander_uses', target: 3, reward: coins(80) },
-  { event_id: 'war_saturday', name: 'War Saturday', goal_template: 'Win {n} matches', metric: 'wins', target: 2, reward: coins(100) },
-  { event_id: 'ranged_sunday', name: 'Ranged Sunday', goal_template: 'Play {n} cards in the Ranged lane', metric: 'lane_ranged', target: 8, reward: coins(60) },
+  { event_id: 'muster_monday', name: 'Muster Monday', goal_template: 'Win {n} match', metric: 'wins', target: 1, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'melee_tuesday', name: 'Melee Tuesday', goal_template: 'Play {n} cards in the Melee lane', metric: 'lane_melee', target: 8, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'spellfire_wednesday', name: 'Spellfire Wednesday', goal_template: 'Play {n} spells', metric: 'spells', target: 5, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'siege_thursday', name: 'Siege Thursday', goal_template: 'Play {n} cards in the Siege lane', metric: 'lane_siege', target: 8, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'commander_friday', name: 'Commander Friday', goal_template: 'Use your commander ability {n} times', metric: 'commander_uses', target: 3, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'war_saturday', name: 'War Saturday', goal_template: 'Win {n} matches', metric: 'wins', target: 2, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'ranged_sunday', name: 'Ranged Sunday', goal_template: 'Play {n} cards in the Ranged lane', metric: 'lane_ranged', target: 8, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
 ];
 
-// One per week, Monday to Sunday, in this order, then start over.
+// The other goals in each set are drawn from here, never two of one kind.
+export const DAILY_POOL: EventDef[] = [
+  { event_id: 'first_blood', name: 'First Blood', goal_template: 'Win {n} match', metric: 'wins', target: 1, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'shield_wall', name: 'Shield Wall', goal_template: 'Play {n} cards in the Melee lane', metric: 'lane_melee', target: 6, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'arrow_storm', name: 'Arrow Storm', goal_template: 'Play {n} cards in the Ranged lane', metric: 'lane_ranged', target: 6, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'break_the_gates', name: 'Break the Gates', goal_template: 'Play {n} cards in the Siege lane', metric: 'lane_siege', target: 6, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'spellbinder', name: 'Spellbinder', goal_template: 'Play {n} spells', metric: 'spells', target: 3, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+  { event_id: 'lead_the_charge', name: 'Lead the Charge', goal_template: 'Use your commander ability {n} times', metric: 'commander_uses', target: 2, reward: coins(DAILY_GOAL_COINS), marks: DAILY_GOAL_MARKS },
+];
+
+// Release 1.4.1: all four run every week, Monday to Sunday. The order still
+// decides which one 1.4.0 apps show. Rewards were cut when they stopped
+// taking turns; see scripts/simulateEventEconomy.ts.
 export const WEEKLY_EVENTS: EventDef[] = [
-  { event_id: 'faction_war', name: 'Faction War', goal_template: 'Win {n} matches with {faction}', metric: 'wins_featured_faction', target: 8, reward: { coins: 0, shards: 5, keys: 0 } },
-  { event_id: 'boss_gauntlet', name: 'Boss Gauntlet', goal_template: 'Beat {boss} {n} times', metric: 'boss_wins', target: 3, reward: { coins: 0, shards: 0, keys: 1 } },
-  { event_id: 'forge_week', name: 'Forge Week', goal_template: 'Summon {n} cards', metric: 'summons', target: 10, reward: { coins: 300, shards: 2, keys: 0 } },
-  { event_id: 'lane_lord', name: 'Lane Lord', goal_template: 'Play 20 cards in each lane ({n} total)', metric: 'lane_each', target: 60, reward: { coins: 0, shards: 5, keys: 0 } },
+  { event_id: 'faction_war', name: 'Faction War', goal_template: 'Win {n} matches with {faction}', metric: 'wins_featured_faction', target: 8, reward: { coins: 0, shards: 1, keys: 0 }, marks: WEEKLY_EVENT_MARKS },
+  { event_id: 'boss_gauntlet', name: 'Boss Gauntlet', goal_template: 'Beat {boss} {n} times', metric: 'boss_wins', target: 3, reward: { coins: 0, shards: 1, keys: 0 }, marks: WEEKLY_EVENT_MARKS },
+  { event_id: 'forge_week', name: 'Forge Week', goal_template: 'Summon {n} cards', metric: 'summons', target: 10, reward: { coins: 100, shards: 0, keys: 0 }, marks: WEEKLY_EVENT_MARKS },
+  { event_id: 'lane_lord', name: 'Lane Lord', goal_template: 'Play 20 cards in each lane ({n} total)', metric: 'lane_each', target: 60, reward: { coins: 0, shards: 1, keys: 0 }, marks: WEEKLY_EVENT_MARKS },
 ];
 
-// Season = one full turn of the weekly loop.
-export const SEASON_WEEKS = WEEKLY_EVENTS.length; // 4
-export const SEASON_WEEKS_NEEDED = 3;
-// Tuned by the balance check (Dec 14, 2026): the first guess (8 shards a
-// week, 10 in the chest) more than doubled Rare summons for regular players.
-export const SEASON_CHEST: EventReward = { coins: 500, shards: 6, keys: 1 };
+// Season = four weeks. Every event goal pays Season Marks, and marks fill this
+// track once per season. The last step is the season chest and a badge. The
+// track is finite on purpose: it caps what events can add to the economy.
+export const SEASON_WEEKS = 4;
+export const SEASON_TRACK: SeasonTier[] = [
+  { marks: 60, reward: coins(150) },
+  { marks: 160, reward: { coins: 0, shards: 2, keys: 0 } },
+  { marks: 300, reward: coins(250) },
+  { marks: 500, reward: { coins: 0, shards: 2, keys: 0 } },
+  { marks: 750, reward: { coins: 300, shards: 3, keys: 1 } },
+];
 export const SEASON_TITLES: { badges: number; title: string }[] = [
   { badges: 3, title: 'Veteran' },
   { badges: 6, title: 'Warlord' },

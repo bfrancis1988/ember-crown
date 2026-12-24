@@ -22,12 +22,14 @@ type Props = {
   subtitle: string;
   /** Optional progress bar, 0 to 1. */
   progress?: number;
-  cta: string;
+  cta?: string;
   /** ember = the main fight button, gold = everything else. */
   tone?: 'ember' | 'gold';
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
+  /** Dimmed art, a lock, and no button. The subtitle says how to unlock. */
+  locked?: boolean;
 };
 
 const BASE = '#0e0c12';
@@ -45,12 +47,13 @@ export function ModeCard({
   onPress,
   disabled = false,
   loading = false,
+  locked = false,
 }: Props) {
   // useId() strings contain colons; strip them so the SVG url(#id) ref is clean.
   const uid = useId().replace(/:/g, '');
   const ember = tone === 'ember';
   const ctaColor = ember ? '#fff3ec' : '#1a1206';
-  const off = disabled || loading;
+  const off = disabled || loading || locked;
 
   return (
     <Pressable
@@ -58,17 +61,17 @@ export function ModeCard({
       disabled={off}
       style={({ pressed }) => [
         styles.card,
-        { borderColor: withAlpha(accent, 0.8), shadowColor: accent },
+        { borderColor: withAlpha(accent, locked ? 0.35 : 0.8), shadowColor: accent },
         pressed && styles.pressed,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${subtitle} ${cta}`}
+      accessibilityLabel={`${title}. ${locked ? 'Locked. ' : ''}${subtitle}${cta ? ` ${cta}` : ''}`}
       accessibilityState={{ disabled: off, busy: loading }}
     >
       <View style={styles.clip}>
         <ExpoImage
           source={BATTLE_ART[art]}
-          style={styles.art}
+          style={[styles.art, locked && styles.artLocked]}
           contentFit="cover"
           contentPosition="center"
           accessibilityIgnoresInvertColors
@@ -103,8 +106,13 @@ export function ModeCard({
             </Text>
           ) : null}
           <View style={styles.titleRow}>
-            <GameIcon name={icon} size={20} color={EC.gold} strokeWidth={2} />
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
+            <GameIcon
+              name={locked ? 'lock' : icon}
+              size={20}
+              color={locked ? EC.inkFaint : EC.gold}
+              strokeWidth={2}
+            />
+            <Text style={[styles.title, locked && styles.titleLocked]} numberOfLines={1} adjustsFontSizeToFit>
               {title}
             </Text>
           </View>
@@ -118,6 +126,7 @@ export function ModeCard({
               />
             </View>
           )}
+          {cta && !locked ? (
           <View style={[styles.cta, ember ? styles.ctaEmber : styles.ctaGold]}>
             {loading ? (
               <ActivityIndicator color={ctaColor} size="small" />
@@ -127,6 +136,7 @@ export function ModeCard({
               </Text>
             )}
           </View>
+          ) : null}
         </View>
       </View>
     </Pressable>
@@ -146,6 +156,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   clip: { borderRadius: 12, overflow: 'hidden' },
   art: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '68%' },
+  artLocked: { opacity: 0.38 },
+  titleLocked: { color: EC.inkMuted },
   innerRing: {
     position: 'absolute',
     top: 3,
