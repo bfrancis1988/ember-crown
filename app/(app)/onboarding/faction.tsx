@@ -62,7 +62,8 @@ export default function FactionPickerScreen() {
         active_faction: factionToCommit.id,
         onboarding_step: 2,
       });
-      router.replace('/home');
+      // Straight on to the commander picker, with no stop on Home in between.
+      router.replace('/onboarding/commander');
     } catch (err: any) {
       Alert.alert('Could not save faction', err?.message ?? 'Unknown error');
     }

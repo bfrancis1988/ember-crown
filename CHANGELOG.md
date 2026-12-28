@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.4.2 — unreleased
+
+### A smoother first ten minutes
+
+- After choosing a faction, new players go straight to choosing a commander,
+  then to "Forging your destiny". No more stops on an empty Home in between.
+- The Retreat warning is in plain words: leaving means you can't come back to
+  that match.
+- The Skip Tutorial message now says you still get your starting rewards and
+  that How to Play is always on Home.
+
+### Account deletion
+
+- Works for guest, email, Google and Apple players, and erases all of a
+  player's data.
+
+### Notes
+
+- Deploy functions first: `deleteUserAccount` changed.
+- Android release builds now stop if the AdMob app ID in the local
+  AndroidManifest.xml doesn't match app.json.
+
 ## v1.4.1 — unreleased
 
 ### Better ad rewards (Brad, Dec 23, 2026)

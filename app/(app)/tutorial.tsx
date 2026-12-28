@@ -78,7 +78,7 @@ export default function TutorialScreen() {
   const handleSkip = () => {
     Alert.alert(
       'Skip Tutorial?',
-      'You can still claim your starting rewards. The tutorial will not be available again.',
+      "You'll still get your starting rewards. How to Play is always on Home.",
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Skip', style: 'destructive', onPress: confirmSkip },

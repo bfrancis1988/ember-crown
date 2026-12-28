@@ -52,7 +52,7 @@ function CommanderArt({
 
 export default function CommanderPickerScreen() {
   const router = useRouter();
-  const { profile, updateProfile } = usePlayerProfile();
+  const { profile, isLoading, updateProfile } = usePlayerProfile();
   const [commanders, setCommanders] = useState<CommanderEntry[] | null>(null);
   const [committingId, setCommittingId] = useState<string | null>(null);
 
@@ -97,12 +97,24 @@ export default function CommanderPickerScreen() {
         selected_commander: commander.commander_id,
         onboarding_step: 3,
       });
-      router.replace('/home');
+      // Home is already open underneath and is showing "Forging your destiny"
+      // by now. Going back to it avoids mounting a second, briefly blank Home.
+      router.dismissTo('/home');
     } catch (err: any) {
       Alert.alert('Could not save commander', err?.message ?? 'Unknown error');
       setCommittingId(null);
     }
   };
+
+  // The faction picker opens this screen directly, so the profile is still
+  // loading on the first render. Without this, "No faction selected" flashes.
+  if (isLoading) {
+    return (
+      <View style={styles.containerCentered}>
+        <ActivityIndicator color="#fff" />
+      </View>
+    );
+  }
 
   if (!activeFaction || !factionMeta) {
     return (

@@ -829,12 +829,12 @@ function MatchScreenInner() {
 
   function handleRetreat() {
     Alert.alert(
-      'Retreat?',
-      'Leaving the match will not update Firestore yet — the match becomes orphaned. Continue?',
+      'Leave this match?',
+      "If you leave now, you can't come back to this match.",
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: 'Keep Playing', style: 'cancel' },
         {
-          text: 'Retreat',
+          text: 'Leave Match',
           style: 'destructive',
           onPress: () => router.replace('/home'),
         },
