@@ -8,6 +8,7 @@ version numbers still need bumping when Brad decides to build it.
 > A smoother start and easier account control.
 >
 > • New players go straight from choosing a faction to choosing a commander.
+> • The tutorial now opens by itself for new players, and you can still skip it.
 > • A loading message on the title screen, so a slow start no longer looks frozen.
 > • Tutorial tips you've already read don't repeat if you close the app.
 > • Clearer messages when you leave a match or skip the tutorial.
@@ -23,6 +24,9 @@ version numbers still need bumping when Brad decides to build it.
 - First-ten-minutes #1: a "Loading…" line on the title poster after 1.5 seconds.
   The phone's crown icon now gives way to the poster as soon as the poster is
   drawn, and the poster stays up until sign-in finishes.
+- First-ten-minutes #3: the Tutorial intro opens by itself after "Forging your
+  destiny", once per account on the phone. It is still skippable. Players who
+  finished onboarding before 1.4.2 don't get it; they keep the Tutorial tile.
 - First-ten-minutes #6: tutorial tips you dismiss are saved on the phone, per
   account. Not done from #6: trimming the Lane Power tip's wording.
 - First-ten-minutes #9: funnel events in Firebase Analytics, once per player:
@@ -48,20 +52,25 @@ Use a throwaway account, not your own.
 
 1. Fresh install, Try as Guest, choose a faction. The commander picker opens
    next. You should not see Home or "No faction selected" in between.
-2. Choose a commander. "Forging your destiny" shows, then the full Home.
-3. Open Tutorial and tap Skip Tutorial. The message says you still get your
+2. Choose a commander. "Forging your destiny" shows, then the Tutorial intro
+   opens by itself. The full Home should not flash in between.
+3. Go back with the phone's back button or swipe. The full Home shows. Close the
+   app fully and reopen it: Home shows and the tutorial does not open by itself.
+4. Open the Tutorial tile and tap Skip Tutorial. The message says you still get your
    starting rewards. Skip, then check that 100 coins, 1 shard and 1 key were
    added.
-4. Start a Solo match and tap Retreat. The message says you can't come back to
+5. Start a Solo match and tap Retreat. The message says you can't come back to
    this match. Keep Playing stays in the match; Leave Match goes to Home.
-5. Close the app fully, turn on a slow connection, and open it. The title
+6. Close the app fully, turn on a slow connection, and open it. The title
    poster shows, then "Loading…" near the bottom, then the app. No bare spinner
    on black.
-6. On a new guest account, start the tutorial and dismiss the first two tips.
+7. On a new guest account, let the tutorial open, tap Begin Tutorial and dismiss the first two tips.
    Close the app fully, reopen it and start the tutorial again. Those two tips
    don't come back; ones you haven't read still do.
-7. Settings, delete the guest account (type DELETE). You end up signed out.
+8. Settings, delete the guest account (type DELETE). You end up signed out.
    This needs the updated `deleteUserAccount` function deployed first.
+9. Update over an account that already finished onboarding (your own is fine for
+   this one). The tutorial does not open by itself.
 
 ## Before building
 

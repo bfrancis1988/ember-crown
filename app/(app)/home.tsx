@@ -34,6 +34,7 @@ import type { CommanderEntry } from '../../src/types/commander';
 import { QuestPreviewLine } from '../../src/components/quests/QuestPreviewLine';
 import { EventBanner } from '../../src/components/events/EventBanner';
 import { usePlayerStats } from '../../src/hooks/usePlayerStats';
+import { useTutorialAutoOpen } from '../../src/hooks/useTutorialAutoOpen';
 import { useLevelUp } from '../../src/hooks/useLevelUp';
 import { useLevelRewards } from '../../src/hooks/useLevelRewards';
 import { LevelProgressBar } from '../../src/components/level/LevelProgressBar';
@@ -46,6 +47,8 @@ export default function HomeScreen() {
   const { user, signOut } = useAuth();
   const { profile } = usePlayerProfile();
   const router = useRouter();
+
+  const isOpeningTutorial = useTutorialAutoOpen(user?.uid ?? null, profile);
 
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -101,9 +104,10 @@ export default function HomeScreen() {
   const step = profile.onboarding_step;
 
   // Onboarding branches 0-3 (faction picker, commander picker, provisioning,
-  // provisioning error). Step 4+ falls through to the full landing layout.
-  if (step < 4) {
-    const isProvisioning = step === 3 && !completionError;
+  // provisioning error). Step 4+ falls through to the full landing layout,
+  // except for the moment before the tutorial opens by itself.
+  if (step < 4 || isOpeningTutorial) {
+    const isProvisioning = isOpeningTutorial || (step === 3 && !completionError);
     const showProvisioningError = step === 3 && completionError !== null;
 
     return (
