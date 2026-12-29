@@ -8,11 +8,10 @@ version numbers still need bumping when Brad decides to build it.
 > A smoother start and easier account control.
 >
 > • New players go straight from choosing a faction to choosing a commander.
+> • A loading message on the title screen, so a slow start no longer looks frozen.
+> • Tutorial tips you've already read don't repeat if you close the app.
 > • Clearer messages when you leave a match or skip the tutorial.
 > • You can delete your account and all its data from Settings, whether you play as a guest or sign in with email, Google or Apple.
-
-More first-ten-minutes fixes are planned for this version. Update this text
-when they are in.
 
 ## What's in the branch
 
@@ -21,6 +20,27 @@ when they are in.
 - A check that stops Android release builds with the wrong AdMob app ID
   (`claude/ember/ad-id-check`)
 - First-ten-minutes fixes #2 (pickers), #4 (Retreat words) and #7 (skip words)
+- First-ten-minutes #1: a "Loading…" line on the title poster after 1.5 seconds.
+  The phone's crown icon now gives way to the poster as soon as the poster is
+  drawn, and the poster stays up until sign-in finishes.
+- First-ten-minutes #6: tutorial tips you dismiss are saved on the phone, per
+  account. Not done from #6: trimming the Lane Power tip's wording.
+- First-ten-minutes #9: funnel events in Firebase Analytics, once per player:
+  `faction_picked`, `commander_picked`, `tutorial_started`, `tutorial_skipped`,
+  `first_win` (any mode but the tutorial). `first_match` already covered the
+  first Solo match.
+
+Reading the numbers: skipping the tutorial no longer counts as
+`tutorial_complete`, so that number drops from this version on. Players from
+before 1.4.2 send `first_win` on their next win, so judge the funnel on new
+players only.
+
+## Known issue, not changed
+
+Several tutorial tips can come due at the same moment (for example, right after
+the first card is played), and only the last one shows. Tips that were never
+read are not saved as read, so they can still appear in a later tutorial match.
+Showing them one after another is a small fix for a later run.
 
 ## Phone test steps
 
@@ -34,7 +54,13 @@ Use a throwaway account, not your own.
    added.
 4. Start a Solo match and tap Retreat. The message says you can't come back to
    this match. Keep Playing stays in the match; Leave Match goes to Home.
-5. Settings, delete the guest account (type DELETE). You end up signed out.
+5. Close the app fully, turn on a slow connection, and open it. The title
+   poster shows, then "Loading…" near the bottom, then the app. No bare spinner
+   on black.
+6. On a new guest account, start the tutorial and dismiss the first two tips.
+   Close the app fully, reopen it and start the tutorial again. Those two tips
+   don't come back; ones you haven't read still do.
+7. Settings, delete the guest account (type DELETE). You end up signed out.
    This needs the updated `deleteUserAccount` function deployed first.
 
 ## Before building

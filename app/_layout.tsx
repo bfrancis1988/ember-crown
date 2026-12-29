@@ -28,18 +28,18 @@ function RootLayoutNav() {
   const { profile, isLoading: profileLoading } = usePlayerProfile();
   const splashHidden = useRef(false);
   const [appReady, setAppReady] = useState(false);
+  const [failsafePassed, setFailsafePassed] = useState(false);
   // Dec 2026 redesign: Cinzel for display text. Bundled with the app; the
   // splash waits for it (the failsafe still fires if it never loads).
   const [fontsLoaded, fontError] = useFonts({ Cinzel_700Bold, Cinzel_800ExtraBold });
   const fontsDone = fontsLoaded || fontError != null;
 
+  // Hides the native splash (crown icon) only. The full-screen BrandSplash
+  // underneath stays until appReady, so a slow start shows the title art.
   const hideSplash = useCallback(() => {
     if (splashHidden.current) return;
     splashHidden.current = true;
-    // The full-screen BrandSplash is already drawn underneath, so hiding the
-    // native splash shows the title art, which then fades out on appReady.
     SplashScreen.hideAsync().catch(() => {});
-    setAppReady(true);
   }, []);
 
   useEffect(() => {
@@ -58,15 +58,21 @@ function RootLayoutNav() {
   }, [user]);
 
   useEffect(() => {
-    const timer = setTimeout(hideSplash, SPLASH_FAILSAFE_MS);
+    const timer = setTimeout(() => {
+      hideSplash();
+      setFailsafePassed(true);
+    }, SPLASH_FAILSAFE_MS);
     return () => clearTimeout(timer);
   }, [hideSplash]);
 
+  // The poster stays up until sign-in has resolved, however long that takes:
+  // there is only a bare spinner behind it. After the failsafe it stops waiting
+  // for fonts and the profile, because the screens can load without them.
   useEffect(() => {
-    if (authLoading || !fontsDone) return;
-    if (user && (profileLoading || !profile)) return;
-    hideSplash();
-  }, [authLoading, fontsDone, user, profileLoading, profile, hideSplash]);
+    if (authLoading) return;
+    const allLoaded = fontsDone && (!user || (!profileLoading && profile != null));
+    if (allLoaded || failsafePassed) setAppReady(true);
+  }, [authLoading, fontsDone, user, profileLoading, profile, failsafePassed]);
 
   // One BrandSplash instance for the whole start-up, so it doesn't remount
   // (and restart its timer) when auth finishes loading.
@@ -86,7 +92,7 @@ function RootLayoutNav() {
           />
         </SaveProgressProvider>
       )}
-      <BrandSplash ready={appReady} />
+      <BrandSplash ready={appReady} onPosterShown={hideSplash} />
     </>
   );
 }

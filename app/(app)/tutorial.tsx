@@ -16,7 +16,8 @@ import {
 import { useRouter } from 'expo-router';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../src/lib/firebase';
-import { Analytics } from '../../src/lib/analytics';
+import { Analytics, fireOnceAnalyticsEvent } from '../../src/lib/analytics';
+import { useAuth } from '../../src/contexts/AuthContext';
 import { usePlayerProfile } from '../../src/hooks/usePlayerProfile';
 import type { InitializeNewMatchResult } from '../../src/types/matchActions';
 
@@ -30,6 +31,7 @@ type CompleteTutorialResult = {
 
 export default function TutorialScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { profile, isLoading } = usePlayerProfile();
 
   const [isInitializing, setIsInitializing] = useState(false);
@@ -50,6 +52,11 @@ export default function TutorialScreen() {
         'initializeNewMatch',
       );
       const result = await fn({ mode: 'tutorial' });
+      if (user) {
+        void fireOnceAnalyticsEvent(user.uid, 'tutorial_started', () =>
+          Analytics.tutorialStarted(),
+        );
+      }
       router.replace(`/match/${result.data.match_id}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -66,7 +73,13 @@ export default function TutorialScreen() {
         'completeTutorial',
       );
       await fn({ skipped: true });
-      Analytics.tutorialComplete();
+      // Its own event: a skip used to count as tutorial_complete, which hid
+      // how many players actually finish.
+      if (user) {
+        void fireOnceAnalyticsEvent(user.uid, 'tutorial_skipped', () =>
+          Analytics.tutorialSkipped(),
+        );
+      }
       router.replace('/home');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';

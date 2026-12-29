@@ -1,6 +1,6 @@
 // src/lib/analytics.ts
-// Phase 9.5B: Firebase Analytics wrapper. Eight event types covering signup,
-// onboarding, first-of-mode milestones, and monetization. All entry points
+// Phase 9.5B: Firebase Analytics wrapper. Events covering signup, the
+// new-player funnel, first-of-mode milestones, and monetization. All entry points
 // fail safe — pre-rebuild dev clients keep working with a console.warn.
 //
 // Fire-once events are guarded server-side by player_profiles
@@ -50,6 +50,25 @@ export const Analytics = {
 
   tutorialComplete: () =>
     safeLog('tutorial_complete'),
+
+  // New-player funnel, in order: faction_picked → commander_picked →
+  // tutorial_started → tutorial_complete or tutorial_skipped →
+  // first_match (mode solo) → first_win. Send these through
+  // fireOnceAnalyticsEvent so each counts once per player.
+  factionPicked: (faction: string) =>
+    safeLog('faction_picked', { faction }),
+
+  commanderPicked: (commander: string) =>
+    safeLog('commander_picked', { commander }),
+
+  tutorialStarted: () =>
+    safeLog('tutorial_started'),
+
+  tutorialSkipped: () =>
+    safeLog('tutorial_skipped'),
+
+  firstWin: (mode: string) =>
+    safeLog('first_win', { mode }),
 
   firstMatch: (mode: 'solo' | 'campaign' | 'battle_mode') =>
     safeLog('first_match', { mode }),

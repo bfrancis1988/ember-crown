@@ -26,6 +26,8 @@ import {
 import { FactionPreviewModal } from '../../../src/components/FactionPreviewModal';
 import { useCardLibrary } from '../../../src/hooks/useCardLibrary';
 import { usePlayerProfile } from '../../../src/hooks/usePlayerProfile';
+import { useAuth } from '../../../src/contexts/AuthContext';
+import { Analytics, fireOnceAnalyticsEvent } from '../../../src/lib/analytics';
 
 const HORIZONTAL_PADDING = 16;
 const GRID_GAP = 12;
@@ -33,6 +35,7 @@ const COLUMNS = 2;
 
 export default function FactionPickerScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { profile, updateProfile } = usePlayerProfile();
   const { cards: cardLibrary } = useCardLibrary();
   const [previewFaction, setPreviewFaction] = useState<FactionMeta | null>(null);
@@ -62,6 +65,11 @@ export default function FactionPickerScreen() {
         active_faction: factionToCommit.id,
         onboarding_step: 2,
       });
+      if (user) {
+        void fireOnceAnalyticsEvent(user.uid, 'faction_picked', () =>
+          Analytics.factionPicked(factionToCommit.id),
+        );
+      }
       // Straight on to the commander picker, with no stop on Home in between.
       router.replace('/onboarding/commander');
     } catch (err: any) {

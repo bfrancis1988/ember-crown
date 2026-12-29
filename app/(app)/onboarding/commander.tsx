@@ -17,6 +17,8 @@ import { useRouter } from 'expo-router';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../../../src/lib/firebase';
 import { usePlayerProfile } from '../../../src/hooks/usePlayerProfile';
+import { useAuth } from '../../../src/contexts/AuthContext';
+import { Analytics, fireOnceAnalyticsEvent } from '../../../src/lib/analytics';
 import { FACTIONS } from '../../../src/lib/factions';
 import { LEVEL_LOCKED_COMMANDER_IDS } from '../../../src/lib/levelRewards';
 import type { CommanderEntry } from '../../../src/types/commander';
@@ -52,6 +54,7 @@ function CommanderArt({
 
 export default function CommanderPickerScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { profile, isLoading, updateProfile } = usePlayerProfile();
   const [commanders, setCommanders] = useState<CommanderEntry[] | null>(null);
   const [committingId, setCommittingId] = useState<string | null>(null);
@@ -97,6 +100,11 @@ export default function CommanderPickerScreen() {
         selected_commander: commander.commander_id,
         onboarding_step: 3,
       });
+      if (user) {
+        void fireOnceAnalyticsEvent(user.uid, 'commander_picked', () =>
+          Analytics.commanderPicked(commander.commander_id),
+        );
+      }
       // Home is already open underneath and is showing "Forging your destiny"
       // by now. Going back to it avoids mounting a second, briefly blank Home.
       router.dismissTo('/home');

@@ -394,6 +394,24 @@ function MatchScreenInner() {
     if (entry?.card_type === 'Spell') showTooltip('spell_select');
   }, [isTutorial, selectedInstanceId, cards, cardLibraryMap, showTooltip]);
 
+  // ---- first_win funnel event ----
+  // Any mode except the tutorial. Depends on plain values only, so later
+  // session snapshots (the reward claim, for example) don't run it again.
+  const winnerUid =
+    session?.status !== 'game_over' || session.player_a_wins === session.player_b_wins
+      ? null
+      : session.player_a_wins > session.player_b_wins
+        ? session.player_a_id
+        : session.player_b_id;
+  const matchMode = session?.mode ?? 'solo';
+  const viewerUid = user?.uid;
+  useEffect(() => {
+    if (!viewerUid || winnerUid !== viewerUid || matchMode === 'tutorial') return;
+    void fireOnceAnalyticsEvent(viewerUid, 'first_win', () =>
+      Analytics.firstWin(matchMode),
+    );
+  }, [viewerUid, winnerUid, matchMode]);
+
   // ---- Phase B: hand-to-lane flight tracking ----
   // useBoardObserver supplies hand->lane transitions; the overlay hosts the
   // flying ghost cards. Each flight carries two flags — animDone (the ghost
