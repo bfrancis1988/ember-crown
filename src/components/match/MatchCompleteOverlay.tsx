@@ -52,6 +52,9 @@ type Props = {
   onClaimCampaign?: () => Promise<RecordCampaignWinResult>;
   onClaimWithAd?: () => Promise<ClaimMatchRewardsWithAdResult>;
   onReturnHome: () => void;
+  // Tutorial only: starts the player's first Solo match.
+  onPlayFirstBattle?: () => void;
+  isStartingFirstBattle?: boolean;
   onReturnToCampaign?: () => void;
   // Phase 9.4.5C: Battle Mode CTAs. "Return to Hub" goes to the Battle
   // landing page; "Battle Again" re-enters the Battle Mode flow. Both
@@ -68,6 +71,8 @@ export function MatchCompleteOverlay({
   onClaimCampaign,
   onClaimWithAd,
   onReturnHome,
+  onPlayFirstBattle,
+  isStartingFirstBattle = false,
   onReturnToCampaign,
   onReturnToBattleHub,
   onBattleAgain,
@@ -894,12 +899,33 @@ export function MatchCompleteOverlay({
               ) : null}
             </Animated.View>
             <Animated.View style={[styles.ctaWrap, ctaAnimStyle]}>
-              <TouchableOpacity style={styles.primaryButton} onPress={onReturnHome}>
-                <Text style={styles.primaryButtonText}>
-                  {isTutorial ? 'Continue to Home' : 'Return to Home'}
-                </Text>
-              </TouchableOpacity>
+              {isTutorial && onPlayFirstBattle ? (
+                <TouchableOpacity
+                  style={[styles.primaryButton, isStartingFirstBattle && styles.disabled]}
+                  onPress={onPlayFirstBattle}
+                  disabled={isStartingFirstBattle}
+                >
+                  {isStartingFirstBattle ? (
+                    <ActivityIndicator color="#111" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Play your first battle</Text>
+                  )}
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity style={styles.primaryButton} onPress={onReturnHome}>
+                  <Text style={styles.primaryButtonText}>Return to Home</Text>
+                </TouchableOpacity>
+              )}
             </Animated.View>
+            {isTutorial && onPlayFirstBattle ? (
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={onReturnHome}
+                disabled={isStartingFirstBattle}
+              >
+                <Text style={styles.secondaryButtonText}>Continue to Home</Text>
+              </TouchableOpacity>
+            ) : null}
           </>
         ) : (
           <>

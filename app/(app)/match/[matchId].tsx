@@ -8,13 +8,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { doc, getDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../../../src/contexts/AuthContext';
@@ -24,6 +25,7 @@ import { usePlayerProfile } from '../../../src/hooks/usePlayerProfile';
 import { FACTIONS } from '../../../src/lib/factions';
 import { type Lane } from '../../../src/lib/matchConstants';
 import { useMatchSession } from '../../../src/hooks/useMatchSession';
+import { useStartSoloMatch } from '../../../src/hooks/useStartSoloMatch';
 import { useMatchBoardState } from '../../../src/hooks/useMatchBoardState';
 import {
   useBoardObserver,
@@ -55,6 +57,7 @@ import type { MatchSession, Side } from '../../../src/types/match';
 import type {
   ClaimMatchRewardsResult,
   ClaimMatchRewardsWithAdResult,
+  LeaveMatchResult,
   RecordCampaignWinResult,
 } from '../../../src/types/matchActions';
 
@@ -155,6 +158,23 @@ function MatchScreenInner() {
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const { startSolo, isStarting: isStartingFirstBattle } = useStartSoloMatch((id) =>
+    router.replace(`/match/${id}`),
+  );
+
+  // Android's back button is a way to leave too, so during a match it asks the
+  // same question as Retreat. (The iPhone back swipe is off; see the default
+  // export.) Outside a running match it behaves as usual.
+  const retreatRef = useRef<() => void>(() => {});
+  const matchRunning = session?.status === 'in_progress';
+  useEffect(() => {
+    if (!matchRunning) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      retreatRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [matchRunning]);
 
   // Phase 9.4.2B — Ritual sacrifice picker. Holds the in-flight play
   // intent (instanceId + lane) until the player picks a target or skips.
@@ -845,20 +865,48 @@ function MatchScreenInner() {
     return result.data;
   }
 
-  function handleRetreat() {
-    Alert.alert(
-      'Leave this match?',
-      "If you leave now, you can't come back to this match.",
-      [
-        { text: 'Keep Playing', style: 'cancel' },
-        {
-          text: 'Leave Match',
-          style: 'destructive',
-          onPress: () => router.replace('/home'),
-        },
-      ],
-    );
+  async function leaveAsLoss() {
+    if (!matchId) return;
+    setActionLoading(true);
+    setActionError(null);
+    try {
+      const fn = httpsCallable<{ matchId: string }, LeaveMatchResult>(functions, 'leaveMatch');
+      const result = await fn({ matchId });
+      // The last round finished first: stay, so the result screen can show.
+      if (result.data.outcome !== 'already_over') router.replace('/home');
+    } catch {
+      Alert.alert(
+        "Couldn't leave the match",
+        "The result wasn't saved. Check your connection and try again.",
+        [
+          { text: 'Keep Playing', style: 'cancel' },
+          { text: 'Try Again', onPress: leaveAsLoss },
+        ],
+      );
+    } finally {
+      setActionLoading(false);
+    }
   }
+
+  function handleRetreat() {
+    if (actionLoading) return;
+    if (session?.mode === 'tutorial') {
+      Alert.alert(
+        'Leave the tutorial?',
+        'It won\'t count as a loss. You can start it again from Home.',
+        [
+          { text: 'Keep Playing', style: 'cancel' },
+          { text: 'Leave', style: 'destructive', onPress: () => router.replace('/home') },
+        ],
+      );
+      return;
+    }
+    Alert.alert('Leave this match?', 'It will count as a loss.', [
+      { text: 'Keep Playing', style: 'cancel' },
+      { text: 'Leave Match', style: 'destructive', onPress: leaveAsLoss },
+    ]);
+  }
+  retreatRef.current = handleRetreat;
 
   function handleSelectHandCard(instanceId: string) {
     if (!isPlayerTurn || myPassed || actionLoading) return;
@@ -1050,6 +1098,8 @@ function MatchScreenInner() {
           onClaimCampaign={handleClaimCampaign}
           onClaimWithAd={handleClaimWithAd}
           onReturnHome={() => router.replace('/home')}
+          onPlayFirstBattle={startSolo}
+          isStartingFirstBattle={isStartingFirstBattle}
           onReturnToCampaign={() => router.replace('/campaign')}
           onReturnToBattleHub={() => router.replace('/battle')}
           onBattleAgain={() => router.replace('/battle-mode')}
@@ -1112,8 +1162,14 @@ export default function MatchScreen() {
   //
   // MatchOverlayProvider hosts the Phase B animation layer (flying ghost cards,
   // floating damage numbers) as a touch-transparent screen-root sibling.
+  //
+  // Keyed by match so going straight from the tutorial into a first Solo match
+  // starts with clean state. The back swipe is off so a match can't be left
+  // without the "counts as a loss" question.
+  const { matchId } = useLocalSearchParams<{ matchId: string }>();
   return (
-    <TutorialTooltipProvider>
+    <TutorialTooltipProvider key={matchId}>
+      <Stack.Screen options={{ gestureEnabled: false }} />
       <MatchOverlayProvider>
         <MatchScreenInner />
         <TutorialTooltipOverlay />

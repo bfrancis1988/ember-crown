@@ -11,7 +11,9 @@ version numbers still need bumping when Brad decides to build it.
 > • The tutorial now opens by itself for new players, and you can still skip it.
 > • A loading message on the title screen, so a slow start no longer looks frozen.
 > • Tutorial tips you've already read don't repeat if you close the app.
-> • Clearer messages when you leave a match or skip the tutorial.
+> • Leaving a match now counts as a loss, and the game tells you before you go.
+> • Finish the tutorial and go straight into your first battle.
+> • A clearer message when you skip the tutorial.
 > • You can delete your account and all its data from Settings, whether you play as a guest or sign in with email, Google or Apple.
 
 ## What's in the branch
@@ -27,6 +29,12 @@ version numbers still need bumping when Brad decides to build it.
 - First-ten-minutes #3: the Tutorial intro opens by itself after "Forging your
   destiny", once per account on the phone. It is still skippable. Players who
   finished onboarding before 1.4.2 don't get it; they keep the Tutorial tile.
+- First-ten-minutes #4, Brad's call of Dec 29: choosing to leave a match counts
+  as a loss. Retreat and Android's back button both ask first, and the iPhone
+  back swipe is off during a match. New server function: `leaveMatch`.
+- First-ten-minutes #8, Brad's call of Dec 29: the tutorial-complete screen
+  offers "Play your first battle", which starts a Solo match. "Continue to Home"
+  is still there.
 - First-ten-minutes #6: tutorial tips you dismiss are saved on the phone, per
   account. Not done from #6: trimming the Lane Power tip's wording.
 - First-ten-minutes #9: funnel events in Firebase Analytics, once per player:
@@ -38,6 +46,21 @@ Reading the numbers: skipping the tutorial no longer counts as
 `tutorial_complete`, so that number drops from this version on. Players from
 before 1.4.2 send `first_win` on their next win, so judge the funnel on new
 players only.
+
+## How leaving works
+
+- The loss goes on the player's record, match history, Battle Mode rank (same
+  rule as any loss) and the hidden AI level (same as any loss).
+- It pays no coins, shards or XP and moves no quests or event goals. Otherwise
+  starting and leaving matches would be a way to collect rewards.
+- Leaving a campaign match is recorded as a loss. Finishing and losing one
+  isn't always recorded today: only if the player watches the reward ad.
+- The tutorial never counts. Its message says so.
+- If the phone is offline, the loss can't be saved, so the player stays in the
+  match and can try again.
+- **Not a loss:** a phone call, a crash, or the app closing (#5, not decided).
+  Today nothing is recorded. The player can't get back into the match, and the
+  server deletes it at the nightly cleanup once it is 12 hours old.
 
 ## Known issue, not changed
 
@@ -59,8 +82,10 @@ Use a throwaway account, not your own.
 4. Open the Tutorial tile and tap Skip Tutorial. The message says you still get your
    starting rewards. Skip, then check that 100 coins, 1 shard and 1 key were
    added.
-5. Start a Solo match and tap Retreat. The message says you can't come back to
-   this match. Keep Playing stays in the match; Leave Match goes to Home.
+5. Note your losses on the Record tab. Start a Solo match and tap Retreat. The
+   message says "Leave this match? It will count as a loss." Keep Playing stays;
+   Leave Match goes to Home. Record shows one more loss, and your coins are the
+   same. This needs `leaveMatch` deployed first.
 6. Close the app fully, turn on a slow connection, and open it. The title
    poster shows, then "Loading…" near the bottom, then the app. No bare spinner
    on black.
@@ -71,8 +96,18 @@ Use a throwaway account, not your own.
    This needs the updated `deleteUserAccount` function deployed first.
 9. Update over an account that already finished onboarding (your own is fine for
    this one). The tutorial does not open by itself.
+10. In a match on Android, press the back button: the same question appears. On
+    iPhone, swiping from the left edge does nothing.
+11. Turn on airplane mode in a match, tap Retreat, then Leave Match. A message
+    says the result wasn't saved. Turn airplane mode off and tap Try Again: you
+    go to Home with one loss, not two.
+12. Finish the tutorial and tap Complete Tutorial. Tap "Play your first battle":
+    a Solo match opens with a fresh board and no tutorial tips. On another new
+    account, "Continue to Home" goes to Home.
+13. In the tutorial, tap Retreat. The message says it won't count as a loss.
 
 ## Before building
 
-1. Deploy functions (`deleteUserAccount` changed).
+1. Deploy functions first (`deleteUserAccount` changed, `leaveMatch` is new).
+   Without `leaveMatch`, players can't leave a match from the new app.
 2. Bump the version in both `app.json` and `android/app/build.gradle`.

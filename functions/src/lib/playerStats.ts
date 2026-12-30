@@ -24,6 +24,8 @@ import { xpForResult } from './leveling';
 export type IncrementMatchStatsArgs = {
   mode: MatchMode;
   isVictory: boolean;
+  // Default true. False for a match the player left (recordLeftMatch.ts).
+  awardXp?: boolean;
 };
 
 export function incrementMatchStatsInTx(
@@ -44,7 +46,9 @@ export function incrementMatchStatsInTx(
     // Release 1.3.0 — lifetime XP. Same unfailable contract (increment only, no
     // read). Win 100 / loss 40; tutorial already excluded above. Player level is
     // DERIVED from total_xp via lib/leveling (never stored).
-    total_xp: FieldValue.increment(xpForResult(args.isVictory)),
+    ...(args.awardXp === false
+      ? {}
+      : { total_xp: FieldValue.increment(xpForResult(args.isVictory)) }),
     updated_at: FieldValue.serverTimestamp(),
   };
   if (args.isVictory) {

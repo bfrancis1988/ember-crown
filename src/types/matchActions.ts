@@ -54,3 +54,10 @@ export type ClaimMatchRewardsWithAdResult = {
   factions_unlocked: string[];
   wallet_after: { coins: number; shards: number; keys: number; dust: number };
 };
+
+// The player chose to leave a match. 'already_over': the last round finished
+// first, so the real result stands. 'not_recorded': tutorial.
+export type LeaveMatchResult = {
+  success: true;
+  outcome: 'loss' | 'already_over' | 'not_recorded';
+};
