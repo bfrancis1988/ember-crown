@@ -51,6 +51,9 @@ type Props = {
   onCompleteTutorial?: () => Promise<CompleteTutorialResult>;
   onClaimCampaign?: () => Promise<RecordCampaignWinResult>;
   onClaimWithAd?: () => Promise<ClaimMatchRewardsWithAdResult>;
+  // Called as the player leaves the results of a Solo, Campaign or Battle Mode
+  // win they claimed cleanly, with no ad: the moment to ask for a store rating.
+  onLeaveAfterCleanWin?: () => void;
   onReturnHome: () => void;
   // Tutorial only: starts the player's first Solo match.
   onPlayFirstBattle?: () => void;
@@ -70,6 +73,7 @@ export function MatchCompleteOverlay({
   onCompleteTutorial,
   onClaimCampaign,
   onClaimWithAd,
+  onLeaveAfterCleanWin,
   onReturnHome,
   onPlayFirstBattle,
   isStartingFirstBattle = false,
@@ -94,6 +98,8 @@ export function MatchCompleteOverlay({
     useState<ClaimMatchRewardsWithAdResult | null>(null);
   const [isShowingAd, setIsShowingAd] = useState(false);
   const [adError, setAdError] = useState<string | null>(null);
+  // Set for good once a claim fails or an ad has played on this results screen.
+  const ratingSpoiled = useRef(false);
 
   const [stage, setStage] = useState<CampaignStage | null>(null);
 
@@ -200,9 +206,19 @@ export function MatchCompleteOverlay({
       setClaimResult({ coins_earned: r.coins_earned, shards_earned: r.shards_earned });
       setHasClaimed(true);
     } catch (err: any) {
+      ratingSpoiled.current = true;
       setError(err?.message ?? 'Claim failed.');
     } finally {
       setIsClaiming(false);
+    }
+  };
+
+  // hasClaimed is only true when the claim happened on this screen, so results
+  // reopened later don't count.
+  const noteCleanWin = () => {
+    const modeCounts = session.mode === 'solo' || isCampaign || isBattleMode;
+    if (modeCounts && myWins > oppWins && hasClaimed && !ratingSpoiled.current) {
+      onLeaveAfterCleanWin?.();
     }
   };
 
@@ -216,6 +232,7 @@ export function MatchCompleteOverlay({
     if (myWins > oppWins) {
       showSaveModal('first_win');
     }
+    noteCleanWin();
     onReturnHome();
   };
 
@@ -232,6 +249,7 @@ export function MatchCompleteOverlay({
       });
       setHasClaimed(true);
     } catch (err: any) {
+      ratingSpoiled.current = true;
       setError(err?.message ?? 'Claim failed.');
     } finally {
       setIsClaiming(false);
@@ -247,6 +265,7 @@ export function MatchCompleteOverlay({
       setCampaignClaimResult(r);
       setHasClaimed(true);
     } catch (err: any) {
+      ratingSpoiled.current = true;
       setError(err?.message ?? 'Claim failed.');
     } finally {
       setIsClaiming(false);
@@ -262,6 +281,7 @@ export function MatchCompleteOverlay({
     setAdError(null);
     try {
       const outcome = await showRewardedAd(`match_${session.mode}`);
+      if (outcome !== 'unavailable') ratingSpoiled.current = true;
       if (outcome !== 'earned') {
         setAdError(AD_OUTCOME_COPY[outcome]);
         return;
@@ -358,7 +378,10 @@ export function MatchCompleteOverlay({
 
   // ─── Campaign branch ──────────────────────────────────────────────────
   if (isCampaign) {
-    const handleReturnToCampaign = onReturnToCampaign ?? onReturnHome;
+    const handleReturnToCampaign = () => {
+      noteCleanWin();
+      (onReturnToCampaign ?? onReturnHome)();
+    };
     const stageHeader = stage
       ? `Stage ${stage.stage_number}: ${stage.title}`
       : 'Campaign Match';
@@ -573,7 +596,11 @@ export function MatchCompleteOverlay({
     const isDraw = myWins === oppWins;
     const battleResultText = isWin ? 'VICTORY' : isDraw ? 'DRAW' : 'DEFEAT';
     const battleResultColor = isWin ? '#5cd35c' : isDraw ? '#bbb' : '#e05a5a';
-    const handleHub = onReturnToBattleHub ?? onReturnHome;
+    // Battle Again doesn't ask for a rating: the player is off to another match.
+    const handleHub = () => {
+      noteCleanWin();
+      (onReturnToBattleHub ?? onReturnHome)();
+    };
     const handleAgain = onBattleAgain ?? handleHub;
 
     const opponentName = session.battle_opponent_display_name ?? 'Opposing Commander';

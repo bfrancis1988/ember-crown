@@ -29,6 +29,7 @@ import { FACTIONS } from '../../src/lib/factions';
 import { BattleModeGateModal } from '../../src/components/auth/BattleModeGateModal';
 import { usePlayerStats } from '../../src/hooks/usePlayerStats';
 import { useTierUp } from '../../src/hooks/useTierUp';
+import { useHoldRatingPrompt } from '../../src/lib/ratingPrompt';
 import { RankProgressBar } from '../../src/components/level/RankProgressBar';
 import { TierUpCelebration } from '../../src/components/level/TierUpCelebration';
 import { ModeCard } from '../../src/components/battle/ModeCard';
@@ -48,6 +49,7 @@ export default function BattleHubScreen() {
   const { progress } = useCampaignProgress();
   const { stats } = usePlayerStats();
   const { pending: tierUp, dismiss: dismissTierUp } = useTierUp();
+  useHoldRatingPrompt(tierUp !== null);
   const [isStartingSolo, setIsStartingSolo] = useState(false);
   const [battleModeGateVisible, setBattleModeGateVisible] = useState(false);
 

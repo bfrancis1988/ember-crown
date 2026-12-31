@@ -36,6 +36,7 @@ import { EventBanner } from '../../src/components/events/EventBanner';
 import { usePlayerStats } from '../../src/hooks/usePlayerStats';
 import { useTutorialAutoOpen } from '../../src/hooks/useTutorialAutoOpen';
 import { useLevelUp } from '../../src/hooks/useLevelUp';
+import { useHoldRatingPrompt } from '../../src/lib/ratingPrompt';
 import { useLevelRewards } from '../../src/hooks/useLevelRewards';
 import { LevelProgressBar } from '../../src/components/level/LevelProgressBar';
 import { LevelUpCelebration } from '../../src/components/level/LevelUpCelebration';
@@ -196,6 +197,7 @@ function LandingView({ username }: LandingViewProps) {
   const { deck } = usePlayerActiveDeck();
   const { stats } = usePlayerStats();
   const { pending: levelUp, dismiss: dismissLevelUp } = useLevelUp();
+  useHoldRatingPrompt(levelUp !== null);
   const { pendingLevels: levelRewardsPending } = useLevelRewards();
   const [commander, setCommander] = useState<CommanderEntry | null>(null);
 

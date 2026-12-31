@@ -30,6 +30,7 @@ import React, {
 } from 'react';
 import { useAuth } from './AuthContext';
 import { usePlayerProfile } from '../hooks/usePlayerProfile';
+import { useHoldRatingPrompt } from '../lib/ratingPrompt';
 import {
   SaveProgressModal,
   SaveProgressTrigger,
@@ -51,6 +52,7 @@ export function SaveProgressProvider({ children }: { children: ReactNode }) {
   const { profile, updateProfile } = usePlayerProfile();
 
   const [visible, setVisible] = useState(false);
+  useHoldRatingPrompt(visible);
   const [trigger, setTrigger] = useState<SaveProgressTrigger>('manual');
 
   const showSaveModal = useCallback(

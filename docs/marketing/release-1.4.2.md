@@ -41,6 +41,9 @@ version numbers still need bumping when Brad decides to build it.
   `faction_picked`, `commander_picked`, `tutorial_started`, `tutorial_skipped`,
   `first_win` (any mode but the tutorial). `first_match` already covered the
   first Solo match.
+- Store rating pop-up, Brad's call of Dec 29: the phone's own pop-up, from 3
+  lifetime wins. Design: `docs/proposals/rating-prompt.md` on
+  `claude/ember/first-ten-minutes`, without the Settings link.
 
 Reading the numbers: skipping the tutorial no longer counts as
 `tutorial_complete`, so that number drops from this version on. Players from
@@ -61,6 +64,19 @@ players only.
 - **Not a loss:** a phone call, a crash, or the app closing (#5, not decided).
   Today nothing is recorded. The player can't get back into the match, and the
   server deletes it at the nightly cleanup once it is 12 hours old.
+
+## How the rating pop-up works
+
+- It can open about 1.5 seconds after the player leaves the results screen of a
+  Solo, Campaign or Battle Mode win. The Boss Gauntlet and Battle Again don't
+  ask, but Boss Gauntlet wins do count toward the 3.
+- At most every 60 days and once per app version on a phone. No reward, and no
+  question from us first.
+- It is skipped, and waits for a later win, if an ad played on that
+  screen, a claim failed, or the save-progress, level-up or new-tier pop-up is
+  showing.
+- The app counts a request as asked even if the store shows nothing. The stores
+  limit how often it appears and don't tell us.
 
 ## Known issue, not changed
 
@@ -105,9 +121,18 @@ Use a throwaway account, not your own.
     a Solo match opens with a fresh board and no tutorial tips. On another new
     account, "Continue to Home" goes to Home.
 13. In the tutorial, tap Retreat. The message says it won't count as a loss.
+14. Rating, Android: install from the Play **internal test track**. On an account
+    with 2 wins, win a Solo match, claim without an ad and tap Return Home. The
+    rating pop-up shows on Home. If a level-up shows instead, win once more.
+15. Win again straight away: no rating pop-up.
+16. On a phone that hasn't asked yet, with 3 or more wins: lose a match, then win
+    one using the ad. No rating pop-up either time.
+17. Rating, iPhone: use a development build. Apple doesn't show it in TestFlight.
 
 ## Before building
 
 1. Deploy functions first (`deleteUserAccount` changed, `leaveMatch` is new).
    Without `leaveMatch`, players can't leave a match from the new app.
-2. Bump the version in both `app.json` and `android/app/build.gradle`.
+2. `expo-store-review` is new native code, so the rating pop-up needs this new
+   app build. It has no server part.
+3. Bump the version in both `app.json` and `android/app/build.gradle`.

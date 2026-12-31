@@ -38,6 +38,7 @@ import { EC, FONT } from '../../../src/theme/ember';
 import { CommanderTile } from '../../../src/components/match/CommanderTile';
 import { HandFan } from '../../../src/components/match/HandFan';
 import { MatchCompleteOverlay } from '../../../src/components/match/MatchCompleteOverlay';
+import { askForRatingAfterWin, useHoldRatingPrompt } from '../../../src/lib/ratingPrompt';
 import { SacrificeTargetSelector } from '../../../src/components/match/SacrificeTargetSelector';
 import { MatchCardPreviewModal } from '../../../src/components/match/MatchCardPreviewModal';
 import {
@@ -142,6 +143,7 @@ function MatchScreenInner() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  useHoldRatingPrompt(true); // never over a match
   const { profile } = usePlayerProfile();
 
   const { session, isLoading: sessionLoading, error: sessionError } =
@@ -1097,6 +1099,9 @@ function MatchScreenInner() {
           onCompleteTutorial={handleCompleteTutorial}
           onClaimCampaign={handleClaimCampaign}
           onClaimWithAd={handleClaimWithAd}
+          onLeaveAfterCleanWin={() => {
+            if (user) void askForRatingAfterWin(user.uid);
+          }}
           onReturnHome={() => router.replace('/home')}
           onPlayFirstBattle={startSolo}
           isStartingFirstBattle={isStartingFirstBattle}
